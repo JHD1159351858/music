@@ -12,6 +12,20 @@ test('each music history profile has traceable HTTPS references', () => {
   }
 })
 
+test('built-in profiles have a cited, bounded world location', () => {
+  for (const composer of [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS]) {
+    assert.ok(composer.locationLabel?.trim(), `${composer.name} 缺少地图地点说明`)
+    assert.ok(composer.locationKind === 'birthplace' || composer.locationKind === 'associated')
+    assert.ok(typeof composer.longitude === 'number' && composer.longitude >= -180 && composer.longitude <= 180, `${composer.name} 经度越界`)
+    assert.ok(typeof composer.latitude === 'number' && composer.latitude >= -90 && composer.latitude <= 90, `${composer.name} 纬度越界`)
+    assert.ok(composer.sources.some(source => source.supportsLocation), `${composer.name} 缺少地点依据`)
+  }
+})
+
+test('western history includes a sourced composer born outside Europe', () => {
+  assert.ok(EUROPE_COMPOSERS.some(composer => composer.birthRegion !== 'europe' && composer.locationKind === 'birthplace'))
+})
+
 test('China eras all contain a profile and Europe eras include sourced Chinese context', () => {
   for (const era of CHINA_ERAS) assert.ok(CHINA_COMPOSERS.some(composer => composer.era === era.id), `${era.label} 尚无人选`)
   for (const era of EUROPE_ERAS) {
@@ -24,8 +38,8 @@ test('representative locations fall in their regions on the complete map images'
   // China bounds refer to the complete GS(2023)2767 sheet. Europe uses its own illustration.
   const regions = [
     { id: 'boji', label: '武汉／湖北', bounds: [60, 63, 62, 66] },
-    { id: 'liutianhua', label: '北平任教地', bounds: [63, 65, 38, 42] },
-    { id: 'xianxinghai', label: '广州／广东', bounds: [59, 63, 83, 88] },
+    { id: 'liutianhua', label: '江阴出生地', bounds: [70, 71, 59, 60] },
+    { id: 'xianxinghai', label: '澳门出生地', bounds: [60, 61, 87, 88] },
     { id: 'nieer', label: '昆明／云南', bounds: [43, 48, 76, 82] },
     { id: 'bach', label: '德国', bounds: [40, 48, 52, 65] },
     { id: 'mozart', label: '奥地利', bounds: [41, 50, 66, 73] },

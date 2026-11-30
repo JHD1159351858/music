@@ -12,6 +12,8 @@ import { ScoreCoverUpload } from './score-cover-upload'
 import { createScoreCoverCleanup } from './score-cover-cleanup'
 import type { ScorePdfPreviewPage } from './score-pdf'
 import { ScorePdfPicker } from './score-pdf-picker'
+import { ScoreBatchList } from './score-batch-list'
+import { getUploadedScoreCover } from './score-file-cover'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -25,6 +27,7 @@ interface Draft {
   pages: ScoreUploadPage[]
   cover_file: File | null
   cover: UploadedScoreFile | null
+  autoCover: boolean
   title: string
   composer: string
   category: Score['category'] | ''
@@ -45,7 +48,7 @@ const makePage = (file: File): ScoreUploadPage => ({ id: crypto.randomUUID(), fi
 function makeDraft(files: File[], title = files[0].name.replace(/\.[^.]+$/, '')): Draft {
   return {
     id: crypto.randomUUID(), pages: files.map(makePage), title, composer: '',
-    cover_file: null, cover: null,
+    cover_file: null, cover: null, autoCover: true,
     category: '', tips: '', published: false, target_classes: [], status: 'pending', error: '',
   }
 }
@@ -73,12 +76,15 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   const [drafts, setDrafts] = useState<Draft[]>(() => score ? [{
     id: score.id,
     pages: getScorePages(score).map((page, index) => ({ id: `${score.id}-${index}`, file: null, uploaded: { fileId: page.file_id ?? '', url: page.image_url ?? '', name: page.file_name ?? `原琴谱第 ${index + 1} 页`, type: page.file_type ?? '' } })),
-    cover_file: null, cover: score.cover_file_id ? { fileId: score.cover_file_id, url: score.cover_url ?? '', name: '当前曲目封面', type: '' } : null,
+    cover_file: null, cover: score.cover_file_id ? { fileId: score.cover_file_id, url: score.cover_url ?? '', name: '当前曲目封面', type: '' } : null, autoCover: !score.cover_file_id,
     title: score.title, composer: score.composer, category: score.category ?? '',
     tips: score.tips ?? '', published: score.published, target_classes: score.target_classes ?? [], status: 'pending', error: '',
   }] : [])
   const [uploadMode, setUploadMode] = useState('grouped')
+  const [batchIndex, setBatchIndex] = useState(0)
   const [saving, setSaving] = useState(false)
+  const saveInProgress = useRef(false)
+  const [usePdfCover, setUsePdfCover] = useState(false)
   const [pdfProgress, setPdfProgress] = useState('')
   const [pdfError, setPdfError] = useState('')
   const [pdfPreview, setPdfPreview] = useState<{ file: File; pages: ScorePdfPreviewPage[] } | null>(null)
@@ -112,11 +118,14 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   const availableClassNames = [...new Set([...classNames, ...teacherClassNames, ...(score?.target_classes ?? [])])].sort()
   const completed = drafts.filter((d) => d.status === 'done').length
   const pending = drafts.filter((d) => d.status !== 'done')
+  const batch = isTeacher && !score && drafts.length > 1
+  const selectedIndex = Math.min(batchIndex, drafts.length - 1)
+  const visibleDrafts = batch ? drafts.slice(selectedIndex, selectedIndex + 1) : drafts
   const update = (id: string, patch: Partial<Draft>) => setDrafts((all) => all.map((d) => d.id === id ? { ...d, ...patch } : d))
   const close = () => { pdfImport.current?.abort(); coverCleanup.discardAll(); onClose() }
   const changeCover = (draft: Draft, file: File | null) => {
     coverCleanup.discard(draft.cover?.fileId)
-    update(draft.id, { cover_file: file, cover: null, status: 'pending', error: '' })
+    update(draft.id, { cover_file: file, cover: null, autoCover: false, status: 'pending', error: '' })
   }
   const properties = (draft: Draft) => <div className="grid gap-4 sm:grid-cols-2">
     <div className="space-y-2"><Label htmlFor={`title-${draft.id}`}>曲名 *</Label><Input id={`title-${draft.id}`} value={draft.title} onChange={(e) => update(draft.id, { title: e.target.value })} /></div>
@@ -127,7 +136,14 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
     <div className="space-y-2"><Label htmlFor={`score-style-${draft.id}`}>风格（选填）</Label><Select value={(draft.score_style === undefined ? scoreClassificationValue(SCORE_STYLES, score?.score_style) : draft.score_style) ?? 'none'} onValueChange={value => update(draft.id, { score_style: scoreClassificationValue(SCORE_STYLES, value) })}><SelectTrigger id={`score-style-${draft.id}`} className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="none">未设置</SelectItem>{SCORE_STYLES.map(style => <SelectItem key={style} value={style}>{style}</SelectItem>)}</SelectContent></Select></div>
   </div>
 
-  const changePages = (id: string, change: (pages: ScoreUploadPage[]) => ScoreUploadPage[]) => setDrafts((all) => all.map((draft) => draft.id === id ? { ...draft, pages: change(draft.pages), status: 'pending', error: '' } : draft))
+  const changePages = (id: string, change: (pages: ScoreUploadPage[]) => ScoreUploadPage[]) => {
+    const draft = drafts.find(item => item.id === id)
+    if (!draft) return
+    const pages = change(draft.pages)
+    const newFirst = draft.autoCover && draft.pages[0]?.id !== pages[0]?.id
+    if (newFirst) coverCleanup.discard(draft.cover?.fileId)
+    update(id, { pages, ...(newFirst && { cover: null, cover_file: null }), status: 'pending', error: '' })
+  }
   const runPdf = async (label: string, run: (signal: AbortSignal, progress: (done: number, total: number) => void) => Promise<void>) => {
     if (pdfImport.current) return
     const controller = new AbortController()
@@ -155,7 +171,10 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   const importPdf = (file: File) => runPdf('正在识别 PDF 谱页', async (signal, progress) => {
     const { scanScorePdf } = await import('./score-pdf')
     const pages = await scanScorePdf(file, signal, progress)
-    if (!signal.aborted) setPdfPreview({ file, pages })
+    if (!signal.aborted) {
+      setUsePdfCover(true)
+      setPdfPreview({ file, pages })
+    }
   })
   const confirmPdf = (groups: number[][]) => {
     if (!pdfPreview) return
@@ -164,16 +183,38 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       const { renderScorePdf } = await import('./score-pdf')
       const converted = await renderScorePdf(file, groups, signal, progress)
       if (signal.aborted) return
+      const cover = usePdfCover ? await getUploadedScoreCover(file, signal) : null
+      if (signal.aborted) return
       const title = file.name.replace(/\.pdf$/i, '')
-      setDrafts(all => [...all, ...converted.map((pages, index) => makeDraft(pages, converted.length > 1 ? `${title}（曲目 ${index + 1}）` : title))])
+      setDrafts(all => [...all, ...converted.map((pages, index) => ({ ...makeDraft(pages, converted.length > 1 ? `${title}（曲目 ${index + 1}）` : title), cover_file: index === 0 ? cover : null, autoCover: !(index === 0 && usePdfCover) }))])
       setPdfPreview(null)
+    })
+  }
+
+  const chooseFileCover = (draft: Draft) => {
+    const file = draft.pages[0]?.file
+    if (!file) return
+    void runPdf('正在提取文件封面', async signal => {
+      const cover = await getUploadedScoreCover(file, signal)
+      if (signal.aborted) return
+      if (!cover) throw new Error('无法提取首页，可以使用默认图片或手动上传封面')
+      changeCover(draft, cover)
     })
   }
 
   const chooseFiles = (files: FileList | null, draftId?: string) => {
     if (!files?.length || pdfBusy || pdfImport.current || saving) return
-    const selected = Array.from(files)
+    let selected = Array.from(files)
     setPdfError('')
+    if (isTeacher && !draftId && selected.length > 1 && (uploadMode === 'separate' || selected.every(isPdf))) {
+      const rejected = selected.filter(file => file.size > 100 * 1024 * 1024 || (!file.type.startsWith('image/') && !isPdf(file)))
+      if (rejected.length) {
+        const skipped = new Set(rejected)
+        selected = selected.filter(file => !skipped.has(file))
+        setPdfError(`${rejected.length} 个文件未加入队列（仅支持 100MB 以内的图片或 PDF）：${rejected.slice(0, 5).map(file => file.name).join('、')}${rejected.length > 5 ? ' 等' : ''}`)
+        if (!selected.length) return
+      }
+    }
     if (selected.some((file) => file.size > 100 * 1024 * 1024)) {
       toast.error('单个琴谱文件不能超过 100MB')
       return
@@ -191,7 +232,8 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       return
     }
     const existingPages = draftId ? drafts.find((draft) => draft.id === draftId)?.pages ?? [] : []
-    const grouped = !!draftId || uploadMode === 'grouped'
+    const independentPdfs = isTeacher && !draftId && selected.every(isPdf)
+    const grouped = !!draftId || (uploadMode === 'grouped' && !independentPdfs)
     if (grouped && existingPages.length + selected.length > MAX_SCORE_PAGES) {
       toast.error(`每份琴谱最多添加 ${MAX_SCORE_PAGES} 张图片`)
       return
@@ -205,23 +247,31 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       return
     }
     const groups = grouped ? [selected] : selected.map(file => [file])
+    if (isTeacher && !grouped) {
+      const names = [...drafts.map(draft => draft.title), ...selected.map(file => file.name.replace(/\.[^.]+$/, ''))]
+      if (new Set(names).size < names.length) toast.info('队列含同名曲目，将分别保存，可逐首修改曲名')
+    }
     setDrafts((all) => [...all, ...groups.map(files => makeDraft(files))])
   }
 
   const save = async () => {
-    if (pdfBusy || pdfImport.current) return
-    const invalid = pending.filter((d) => !d.title.trim() || !d.composer.trim() || !d.category || !d.pages.length)
-    if (invalid.length) {
-      invalid.forEach((d) => update(d.id, { status: 'error', error: isTeacher ? '请补全曲名、作曲家、分类，并选择琴谱文件' : '请补全曲名、作曲家、分类，并选择琴谱图片' }))
-      toast.error('请先补全每份琴谱的必填内容')
-      return
+    if (pdfBusy || pdfImport.current || saveInProgress.current) return
+    const invalid = new Set(pending.filter(draft => !draft.title.trim() || !draft.composer.trim() || !draft.category || !draft.pages.length).map(draft => draft.id))
+    if (invalid.size) {
+      setDrafts(all => all.map(draft => invalid.has(draft.id) ? { ...draft, status: 'error', error: '请补全曲名、作曲家、分类，并选择琴谱文件' } : draft))
+      setBatchIndex(drafts.findIndex(draft => invalid.has(draft.id)))
+      toast.error(`${invalid.size} 份琴谱需要补全必填内容`)
+      if (!batch || invalid.size === pending.length) return
     }
+    saveInProgress.current = true
     setSaving(true)
     onSavingChange?.(true)
     coverCleanup.beginSave()
     let successes = 0
     let lastSaved: Score | undefined
     for (const draft of pending) {
+      if (!mounted.current) break
+      if (invalid.has(draft.id)) continue
       update(draft.id, { status: 'saving', error: '' })
       try {
         const uploadedPages = await uploadScorePages(draft.pages, async (file) => {
@@ -231,9 +281,15 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
           return responseJson<UploadedScoreFile>(await fetch('/api/upload', { method: 'POST', body }))
         }, (id, uploaded) => setDrafts(all => all.map(item => item.id === draft.id ? { ...item, pages: item.pages.map(page => page.id === id ? { ...page, uploaded } : page) } : item)))
         let cover = draft.cover
-        if (draft.cover_file && !cover) {
+        const firstFile = draft.pages[0]?.file
+        let coverFile = draft.cover_file
+        if (!cover && !coverFile && draft.autoCover && firstFile) {
+          coverFile = await getUploadedScoreCover(firstFile)
+          if (!coverFile) update(draft.id, { autoCover: false })
+        }
+        if (coverFile && !cover) {
           const body = new FormData()
-          body.append('file', draft.cover_file)
+          body.append('file', coverFile)
           body.append('user_id', userId)
           body.append('purpose', 'score-cover')
           cover = await responseJson<UploadedScoreFile>(await fetch('/api/upload', { method: 'POST', body }))
@@ -264,6 +320,7 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       }
     }
     coverCleanup.endSave()
+    saveInProgress.current = false
     setSaving(false)
     onSavingChange?.(false)
     if (successes && mounted.current) {
@@ -276,33 +333,47 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   const content = <>
         {embedded ? <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">编辑琴谱信息</h2><p className="mt-1 text-xs text-muted-foreground">曲目封面与练习谱面分别维护</p></div><div className="flex shrink-0 items-center gap-1">{headerActions}<Button type="button" size="icon" variant="ghost" aria-label="关闭琴谱编辑面板" disabled={saving} onClick={close}><X className="size-4" /></Button></div></div> : <DialogHeader>
           <DialogTitle>{score ? '编辑琴谱属性与文件' : isTeacher ? '上传琴谱' : '上传个人琴谱'}</DialogTitle>
-          <DialogDescription>{score ? '分别维护曲目封面与练习谱面，可追加、移除或调整谱页顺序。' : isTeacher ? '封面与谱面分别维护。一份琴谱可包含多张图片，也可批量上传独立曲目。PDF 请单独上传，默认未发布。' : '支持图片和 PDF。PDF 在浏览器内识别谱页，确认后可拆为多首。个人琴谱仅本人可见，保存后自动加入「我要练」。'}每份琴谱最多 {MAX_SCORE_PAGES} 页，单文件不超过 100MB。</DialogDescription>
+          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '支持图片和 PDF。PDF 在浏览器内识别谱页，确认后可拆为多首。个人琴谱仅本人可见，保存后自动加入「我要练」。'}每首最多 {MAX_SCORE_PAGES} 张谱图，单文件不超过 100MB。</DialogDescription>
         </DialogHeader>}
         <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4' : 'space-y-4'}>
         {!score && <div className="space-y-2"><Label htmlFor="score-upload-mode">上传方式</Label><Select value={uploadMode} disabled={saving || pdfBusy} onValueChange={setUploadMode}><SelectTrigger id="score-upload-mode" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="grouped">一份多页琴谱（多张图片属于同一首曲目）</SelectItem><SelectItem value="separate">批量独立琴谱（每个文件为一首曲目）</SelectItem></SelectContent></Select></div>}
         {(!embedded || !score) && <label className={`flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed border-primary/40 bg-primary/5 p-5 text-sm text-primary ${saving || pdfBusy ? 'pointer-events-none opacity-50' : ''}`}>
           <Upload className="h-5 w-5" />
-          {score ? '追加谱页（可多选）' : !isTeacher ? '选择琴谱图片（可多选）或单个 PDF' : uploadMode === 'grouped' ? drafts.length ? '添加另一份琴谱（可多选谱页）' : '选择一份琴谱的全部图片（可多选）' : '选择多份独立琴谱文件（可多选）'}
+          {score ? '追加谱页（可多选）' : !isTeacher ? '选择琴谱图片（可多选）或单个 PDF' : uploadMode === 'grouped' ? '选择多份 PDF，或一首曲目的全部图片' : '选择多份独立琴谱文件（可多选 PDF 和图片）'}
           <input type="file" aria-label={score ? '追加琴谱页面' : '选择琴谱文件'} accept={isTeacher || !score ? scoreFileTypes : 'image/*'} multiple disabled={saving || pdfBusy} className="hidden" onChange={(event) => { chooseFiles(event.target.files, score?.id); event.target.value = '' }} />
         </label>}
         {pdfProgress && <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground"><p role="status">{pdfProgress}</p><Button type="button" variant="ghost" size="sm" onClick={cancelPdfWork}>取消处理</Button></div>}
         {pdfError && <p role="alert" className="text-sm text-destructive">{pdfError}</p>}
+        {pdfPreview && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={usePdfCover} onChange={event => setUsePdfCover(event.target.checked)} disabled={Boolean(pdfProgress)} />首曲使用 PDF 原首页作封面，其余曲目使用各自第一张谱图</label>}
         {pdfPreview && <ScorePdfPicker name={pdfPreview.file.name} pages={pdfPreview.pages} busy={Boolean(pdfProgress)} onCancel={() => { setPdfPreview(null); setPdfError('') }} onConfirm={confirmPdf} />}
         {isTeacher && classError && <div role="alert" className="flex items-center gap-2 text-sm text-destructive"><span>读取已创建班级失败：{classError}，可继续使用当前已知班级。</span><Button type="button" variant="outline" size="sm" onClick={() => setClassReload((value) => value + 1)}>重试</Button></div>}
+        {batch && <ScoreBatchList drafts={drafts} index={selectedIndex} onSelect={setBatchIndex} saving={saving} onFill={(composer, category) => {
+          setDrafts(all => all.map(draft => draft.status === 'done' ? draft : { ...draft, composer: draft.composer.trim() || composer, category: draft.category || category }))
+        }} />}
         <div className="space-y-5">
-          {drafts.map((draft, index) => (
+          {visibleDrafts.map((draft, offset) => {
+            const index = batch ? selectedIndex : offset
+            const firstPage = draft.pages[0]?.file ?? draft.pages[0]?.uploaded
+            const originalPdf = draft.pages.length === 1 && firstPage && isPdf(firstPage)
+            return (
             <fieldset key={draft.id} disabled={saving || draft.status === 'done'} className={embedded ? 'flex min-w-0 flex-col gap-4' : 'space-y-4 rounded-lg border border-border bg-card p-4'}>
               <div className="flex items-center gap-2 text-sm">
                 {draft.status === 'done' ? <Check className="h-4 w-4 text-primary" /> : <FileMusic className="h-4 w-4 text-primary" />}
-                <span className="min-w-0 flex-1 truncate">{index + 1}. {draft.title || '未命名琴谱'} · {draft.pages.length} 页</span>
+                <span className="min-w-0 flex-1 truncate">{index + 1}. {draft.title || '未命名琴谱'} · {originalPdf ? 'PDF 原件' : String(draft.pages.length) + ' 页'}</span>
                 {draft.status === 'done' && <span className="text-primary">已保存</span>}
                 {!score && draft.status !== 'done' && <Button type="button" variant="ghost" size="sm" onClick={() => { coverCleanup.discard(draft.cover?.fileId); setDrafts((all) => all.filter((d) => d.id !== draft.id)) }}>移除</Button>}
               </div>
               {embedded && properties(draft)}
-              <div className={embedded ? 'score-editor-cover' : undefined}><ScoreCoverUpload id={draft.id} title={draft.title} composer={draft.composer} file={draft.cover_file} coverUrl={draft.cover?.url || null} hasCover={Boolean(draft.cover)} disabled={saving || draft.status === 'done'} onChoose={file => changeCover(draft, file)} onRemove={() => changeCover(draft, null)} /></div>
+              <div className={embedded ? 'score-editor-cover' : undefined}>
+                <ScoreCoverUpload id={draft.id} title={draft.title} composer={draft.composer} file={draft.cover_file} coverUrl={draft.cover?.url || null} hasCover={Boolean(draft.cover)} disabled={saving || draft.status === 'done'} onChoose={file => changeCover(draft, file)} onRemove={() => changeCover(draft, null)} />
+                {draft.pages[0]?.file && draft.status !== 'done' && <div className="mt-1 flex flex-wrap items-center gap-2">
+                  {draft.autoCover && !draft.cover && !draft.cover_file && <><span className="text-xs text-muted-foreground">保存时将从文件首页生成封面</span><Button type="button" size="sm" variant="ghost" disabled={pdfBusy || saving} onClick={() => changeCover(draft, null)}>使用系统默认图片</Button></>}
+                  <Button type="button" size="sm" variant="ghost" disabled={pdfBusy || saving} onClick={() => chooseFileCover(draft)}>提取文件首页作封面</Button>
+                </div>}
+              </div>
               <div className="space-y-3 rounded-lg border border-border p-4" aria-label={`${draft.title || '琴谱'}的页面顺序`}>
                 <h3 className="text-sm font-medium">琴谱文件 *</h3>
-                {draft.pages.map((page, pageIndex) => <div key={page.id} className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5 text-xs"><span className="shrink-0 text-primary">第 {pageIndex + 1} 页</span><span className="min-w-0 flex-1 truncate" title={page.file?.name ?? page.uploaded?.name}>{page.file?.name ?? page.uploaded?.name}</span><Button type="button" variant="ghost" size="icon" aria-label={`第 ${pageIndex + 1} 页上移`} disabled={pageIndex === 0} onClick={() => changePages(draft.id, pages => { const next = [...pages]; [next[pageIndex - 1], next[pageIndex]] = [next[pageIndex], next[pageIndex - 1]]; return next })}><ArrowUp className="h-3.5 w-3.5" /></Button><Button type="button" variant="ghost" size="icon" aria-label={`第 ${pageIndex + 1} 页下移`} disabled={pageIndex === draft.pages.length - 1} onClick={() => changePages(draft.id, pages => { const next = [...pages]; [next[pageIndex], next[pageIndex + 1]] = [next[pageIndex + 1], next[pageIndex]]; return next })}><ArrowDown className="h-3.5 w-3.5" /></Button><Button type="button" variant="ghost" size="sm" aria-label={`移除第 ${pageIndex + 1} 页`} onClick={() => changePages(draft.id, pages => pages.filter(item => item.id !== page.id))}>移除</Button></div>)}
+                {draft.pages.map((page, pageIndex) => <div key={page.id} className="flex items-center gap-2 rounded-md border border-border px-2 py-1.5 text-xs"><span className="shrink-0 text-primary">{originalPdf ? '完整 PDF' : '第 ' + (pageIndex + 1) + ' 页'}</span><span className="min-w-0 flex-1 truncate" title={page.file?.name ?? page.uploaded?.name}>{page.file?.name ?? page.uploaded?.name}</span><Button type="button" variant="ghost" size="icon" aria-label={`第 ${pageIndex + 1} 页上移`} disabled={pageIndex === 0} onClick={() => changePages(draft.id, pages => { const next = [...pages]; [next[pageIndex - 1], next[pageIndex]] = [next[pageIndex], next[pageIndex - 1]]; return next })}><ArrowUp className="h-3.5 w-3.5" /></Button><Button type="button" variant="ghost" size="icon" aria-label={`第 ${pageIndex + 1} 页下移`} disabled={pageIndex === draft.pages.length - 1} onClick={() => changePages(draft.id, pages => { const next = [...pages]; [next[pageIndex], next[pageIndex + 1]] = [next[pageIndex + 1], next[pageIndex]]; return next })}><ArrowDown className="h-3.5 w-3.5" /></Button><Button type="button" variant="ghost" size="sm" aria-label={`移除第 ${pageIndex + 1} 页`} onClick={() => changePages(draft.id, pages => pages.filter(item => item.id !== page.id))}>移除</Button></div>)}
                 {!draft.pages.length && <p className="text-xs text-muted-foreground">尚无谱页，请添加琴谱图片。</p>}
                 <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-primary"><Upload className="h-3.5 w-3.5" />追加谱页<input type="file" aria-label={`为第 ${index + 1} 份琴谱追加页面`} accept={isTeacher ? 'image/*,application/pdf,.pdf' : 'image/*'} multiple disabled={saving || pdfBusy || draft.status === 'done'} className="hidden" onChange={event => { chooseFiles(event.target.files, draft.id); event.target.value = '' }} /></label>
               </div>
@@ -311,11 +382,11 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
               {isTeacher && <><div className="space-y-3 rounded-lg border border-border p-3"><Label>发布范围</Label>{classLoading && <p className="text-xs text-muted-foreground">正在读取已创建班级…</p>}<label className="flex items-center gap-2 text-sm"><Checkbox checked={!draft.target_classes.length} onCheckedChange={(checked) => update(draft.id, { target_classes: checked ? [] : availableClassNames.slice(0, 1) })} />全部班级</label><div className="flex flex-wrap gap-4">{[...new Set([...availableClassNames, ...draft.target_classes])].map(name => <label key={name} className="flex items-center gap-2 text-sm"><Checkbox checked={draft.target_classes.includes(name)} onCheckedChange={(checked) => update(draft.id, { target_classes: checked ? [...draft.target_classes, name] : draft.target_classes.filter(value => value !== name) })} />{name}</label>)}</div><p className="text-xs text-muted-foreground">未指定班级时，所有班级均可查看已发布琴谱。</p></div><label className="flex cursor-pointer items-center gap-2 text-sm"><Checkbox checked={draft.published} onCheckedChange={(v) => update(draft.id, { published: v === true })} />发布琴谱，学生可见</label></>}
               {draft.error && <p role="alert" className="text-sm text-destructive">{draft.error}</p>}
             </fieldset>
-          ))}
+          )})}
         </div>
         </div>
         <div className={`flex justify-between gap-3 border-t border-border ${embedded ? 'shrink-0 flex-col-reverse px-5 py-4' : 'items-center pt-4'}`}>
-          <span className="text-xs text-muted-foreground">{completed ? `${completed} / ${drafts.length} 份已保存；重试仅处理未成功条目` : '同一琴谱的多张图片共用曲目属性，按页序保存'}</span>
+          <span role="status" className="text-xs text-muted-foreground">{batch || completed ? `${completed} / ${drafts.length} 份已保存${saving ? ' · 正在保存《' + (drafts.find(draft => draft.status === 'saving')?.title ?? '') + '》' : ''}` : '同一琴谱的多张图片共用曲目属性，按页序保存'}</span>
           {pending.length ? <Button onClick={save} disabled={saving || pdfBusy} className="shrink-0 gap-2">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? '正在保存…' : drafts.some((d) => d.status === 'error') ? `重试未成功的 ${pending.length} 份` : score ? '保存修改' : `保存 ${pending.length} 份琴谱`}</Button> : <Button onClick={close}>{completed ? '完成' : '关闭'}</Button>}
         </div>
   </>

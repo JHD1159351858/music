@@ -14,9 +14,10 @@ const beethovenWork = {
 
 export const beethovenNames = ['Ludwig van Beethoven', 'L. van Beethoven', 'Beethoven', '贝多芬', '路德维希·范·贝多芬']
 export const tenderLoveTitles = ['Ich liebe dich', 'Zärtliche Liebe', 'Ich liebe dich (Zärtliche Liebe)', 'Ich liebe dich, so wie du mich', 'Ich liebe dich, WoO 123', 'Zärtliche Liebe, WoO 123', '我爱你', '温柔的爱']
-const publicReferences: Array<{ titles: string[]; composers: string[]; fields: PublicFields }> = [{
+const publicReferences: Array<{ titles: string[]; composers: string[]; fields: PublicFields; listeningConnection: string }> = [{
   titles: ['Prelude to a Tragedy'],
   composers: ['Lee Actor'],
+  listeningConnection: '这部作品在 21 世纪初受美国地方乐团委约，随后在音乐会上首演。对照作曲家公布的第一抒情主题与结尾高潮，听旋律怎样从独立的线条汇成更浓烈的管弦乐音响，再判断自己在哪里感到不安或悲怆。',
   fields: {
     workBackground: publicEntry('这首管弦乐作品由帕洛阿尔托爱乐乐团委约，该团于 2004 年 4 月首演，由作曲家本人指挥。', {
       title: 'Lee Actor 官网 · 作品目录', url: 'https://www.leeactor.com/works.htm',
@@ -30,6 +31,7 @@ const publicReferences: Array<{ titles: string[]; composers: string[]; fields: P
 }, {
   titles: tenderLoveTitles,
   composers: beethovenNames,
+  listeningConnection: '贝多芬在 18 世纪末的维也纳时期为这首诗谱曲。先朗读一句歌词，再听歌声如何安排重音、钢琴如何回应句尾。把它当作两人之间的轻声诉说来听，可以体会诗歌进入歌曲后，关爱的语气怎样被延长或加深。',
   fields: {
     workBackground: publicEntry('《我爱你》又名《温柔的爱》（Zärtliche Liebe），WoO 123，是为人声与钢琴写作的歌曲，歌词出自卡尔·弗里德里希·威廉·赫罗泽的诗。', beethovenWork),
     composerBackground: publicEntry('路德维希·范·贝多芬出生于波恩，1792 年后定居维也纳。他在维也纳发展了作曲和钢琴演奏事业。', {
@@ -53,10 +55,11 @@ function addCuratedGuide(guide: ScoreGuide, title: string, composer: string) {
   )
   if (!reference) return guide
   const additions = (Object.keys(reference.fields) as Array<keyof PublicFields>).filter(field => !guide.fields[field])
-  if (!additions.length) return guide
+  if (!additions.length && guide.historicalReading) return guide
   const fields = { ...guide.fields }
   for (const field of additions) fields[field] = reference.fields[field] ?? null
-  return { ...guide, fields, publicStatus: 'checked' as const }
+  return { ...guide, fields, publicStatus: 'checked' as const,
+    historicalReading: guide.historicalReading ?? { text: reference.listeningConnection, basis: 'reading' as const } }
 }
 
 const hasIdentity = (text: string, term: string) => ` ${identity(text)} `.includes(` ${term} `)
@@ -127,7 +130,7 @@ export async function completeScoreGuide(result: AnalysisResult): Promise<ScoreG
   const title = result.title?.slice(0, 160) ?? ''
   const composer = normalizedComposer(result.composer?.slice(0, 160) ?? '')
   const baseline = addCuratedGuide(result.scoreGuide ?? baselineScoreGuide(result), title, composer)
-  const guide: ScoreGuide = { fields: { ...baseline.fields }, publicStatus: 'checked' }
+  const guide: ScoreGuide = { ...baseline, fields: { ...baseline.fields }, publicStatus: 'checked' }
   if (!title || !composer || !identity(title) || !identity(composer)) return guide
 
   const merge = (references: PublicFields) => {

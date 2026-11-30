@@ -4,6 +4,7 @@ import { canReadScore, scoreSchema } from '@/lib/teaching-validation'
 import { refreshScoreFiles } from '@/lib/teaching-files'
 import { getScorePages, type ScoreFiles } from '@/lib/score-pages'
 import type { TeachingScore } from '@/lib/teaching-types'
+import { matchesScoreQuery } from '@/lib/score-search'
 
 type ScoreIntent = Pick<TeachingScore, 'title' | 'composer' | 'category' | 'published'> & Pick<Partial<TeachingScore>, 'score_type' | 'period' | 'score_style' | 'tips' | 'target_classes'> & ScoreFiles
 function savedIntent(score: ScoreIntent): string {
@@ -20,20 +21,25 @@ export async function GET(request: Request) {
   return apiRoute(async () => {
     const { user, supabase } = await actor(request)
     const params = new URL(request.url).searchParams
-    let query = supabase.from('scores').select('*')
-    query = query.or(`published.eq.true,owner_id.eq.${user.id}`)
     const source = params.get('source'), owner = params.get('owner'), q = params.get('q'), scoreType = params.get('score_type'), category = params.get('category'), period = params.get('period')
-    if (source) query = query.eq('source', source)
-    if (owner) query = query.eq('owner_id', owner)
-    if (q) query = query.ilike('title', `%${q}%`)
-    if (scoreType) query = query.eq('score_type', scoreType)
-    if (category) query = query.eq('category', category)
-    if (period) query = query.eq('period', period)
     const scoreStyle = params.get('score_style')
-    if (scoreStyle) query = query.eq('score_style', scoreStyle)
-    const { data, error } = await query.order('created_at', { ascending: false })
-    dbCheck(error)
-    return NextResponse.json(await refreshScoreFiles((data ?? []).filter(score => canReadScore(user, score))))
+    const visible: TeachingScore[] = []
+    const batchSize = 500
+    for (let offset = 0; ; offset += batchSize) {
+      let query = supabase.from('scores').select('*').or(`published.eq.true,owner_id.eq.${user.id}`)
+      if (source) query = query.eq('source', source)
+      if (owner) query = query.eq('owner_id', owner)
+      if (scoreType) query = query.eq('score_type', scoreType)
+      if (category) query = query.eq('category', category)
+      if (period) query = query.eq('period', period)
+      if (scoreStyle) query = query.eq('score_style', scoreStyle)
+      const { data, error } = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).range(offset, offset + batchSize - 1)
+      dbCheck(error)
+      const rows = data ?? []
+      visible.push(...rows.filter(score => canReadScore(user, score) && matchesScoreQuery(score, q ?? '')))
+      if (rows.length < batchSize) break
+    }
+    return NextResponse.json(await refreshScoreFiles(visible))
   })
 }
 

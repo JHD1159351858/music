@@ -12,6 +12,8 @@ import { getScorePages } from '@/lib/score-pages'
 import { ScoreEditor } from '@/components/practice/score-editor'
 import { ScorePreview } from '@/components/practice/score-preview'
 import { ScoreCover } from '@/components/practice/score-cover'
+import { ScoreDownloadButton } from '@/components/practice/score-download-button'
+import { matchesScoreQuery } from '@/lib/score-search'
 import { SemesterGoals } from '@/components/teaching/semester-goals'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -89,7 +91,7 @@ function PracticeContent() {
     (activeTab === 'queue' || (activeTab === 'personal' ? score.source === 'student' : score.source !== 'student')) && (category === 'all' || score.category === category) &&
     (scoreType === 'all' || score.score_type === scoreType) && (period === 'all' || score.period === period) &&
     (scoreStyle === 'all' || score.score_style === scoreStyle) &&
-    (!query || `${score.title} ${score.composer}`.toLowerCase().includes(query.trim().toLowerCase()))
+    matchesScoreQuery(score, query)
   ), [activeTab, queue, scores, category, scoreType, period, scoreStyle, query])
   const selectedScore = filtered.find(score => score.id === selectedScoreId) ?? filtered[0] ?? null
 
@@ -139,7 +141,7 @@ function PracticeContent() {
       </header>
       {!isTeacher && <SemesterGoals userId={user.id} isTeacher={false} compact />}
       {!loading && activeTab !== 'history' && <section aria-label="选中曲目展示" className={`repertoire-hero${selectedScore ? '' : ' repertoire-hero-empty'}`}>
-        <div className="repertoire-hero-image"><ScoreCover score={selectedScore ?? { title: '月光' }} priority /></div>
+        <div className="repertoire-hero-image"><ScoreCover score={selectedScore ?? {}} priority /></div>
         <div className="repertoire-hero-copy">
           <p className="text-[11px] tracking-[.2em] text-primary">{selectedScore ? 'SELECTED REPERTOIRE' : 'YOUR MUSIC JOURNEY'}</p>
           <h2 aria-live="polite">{selectedScore?.title ?? '从一首心仪的曲子开始'}</h2>
@@ -153,7 +155,7 @@ function PracticeContent() {
         {error && <div role="alert" className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"><p>{error}</p><Button size="sm" variant="outline" onClick={() => void load()}>重新加载</Button></div>}
         {loading ? <div className="flex items-center justify-center gap-2 py-20 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />正在载入琴谱…</div> : <>
           {activeTab !== 'history' && <div className="repertoire-filters">
-            <div className="relative min-w-44 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索曲名或作曲家" className="pl-9" /></div>
+            <div className="relative min-w-44 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="琴谱关键词搜索" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索曲名、作曲家或关键词" className="pl-9" /></div>
             <Select value={category} onValueChange={setCategory}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部分类</SelectItem><SelectItem value="domestic">国内</SelectItem><SelectItem value="foreign">国外</SelectItem></SelectContent></Select>
             <Select value={scoreType} onValueChange={setScoreType}><SelectTrigger aria-label="类型筛选" className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem>{SCORE_TYPES.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent></Select>
             <Select value={period} onValueChange={setPeriod}><SelectTrigger aria-label="时期筛选" className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部时期</SelectItem>{SCORE_PERIODS.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
@@ -179,6 +181,7 @@ function PracticeContent() {
                     <Button asChild size="sm" className="flex-1 gap-1.5"><Link href={`/practice/session/${score.id}`}><Play className="h-3.5 w-3.5" />{isTeacher ? '试练' : '开始练习'}</Link></Button>
                     <Button variant="outline" size="sm" disabled={busyId === score.id} onClick={() => void toggleQueue(score)} className="gap-1.5">{queuedIds.has(score.id) ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}{queuedIds.has(score.id) ? '移出列表' : '我要练'}</Button>
                     <Button variant="ghost" size="icon" onClick={() => setPreview(score)} aria-label={`查看${score.title}`}><Eye className="h-4 w-4" /></Button>
+                    <ScoreDownloadButton score={score} compact />
                   </div>
                   {score.owner_id === user.id && <div className="mt-3 flex gap-4 border-t border-border pt-3"><button onClick={() => setEditor({ score })} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary"><Pencil className="h-3.5 w-3.5" />编辑 / 替换文件</button><button onClick={() => setDeleting(score)} className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" />删除</button></div>}
                 </div>

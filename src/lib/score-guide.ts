@@ -14,6 +14,8 @@ export type GuideEntry = { text: string; kind: 'course' | 'score' | 'public'; so
 export type ScoreGuide = {
   fields: Record<GuideField, GuideEntry | null>
   publicStatus: 'pending' | 'checked' | 'unavailable'
+  interpretation?: { emotion: string; highlights: string[]; basis: 'course' | 'model' | 'reading' }
+  historicalReading?: { text: string; basis: 'course' | 'model' | 'reading' }
 }
 
 export function identity(value: string) {

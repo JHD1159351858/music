@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Send, Sparkles, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { explanationResourcesSchema, type ExplanationResource } from '@/lib/score-explanation'
+import { explanationHighlightsSchema, explanationResourcesSchema, type ExplanationResource } from '@/lib/score-explanation'
 
 export interface ChatMessage {
   role: 'user' | 'assistant'
@@ -31,6 +31,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
   const [streaming, setStreaming] = useState(false)
   const [sources, setSources] = useState<{ title: string; url: string | null }[]>([])
   const [resources, setResources] = useState<ExplanationResource[]>([])
+  const [highlights, setHighlights] = useState<string[]>([])
   const [streamError, setStreamError] = useState('')
   const messagesRef = useRef<HTMLDivElement>(null)
   const autoFired = useRef(false)
@@ -86,6 +87,10 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
               const checked = explanationResourcesSchema.safeParse(json.resources)
               if (checked.success) setResources(checked.data)
             }
+            if (contextRef.current?.kind === 'score-intro' && 'highlights' in json) {
+              const checked = explanationHighlightsSchema.safeParse(json.highlights)
+              if (checked.success) setHighlights(checked.data)
+            }
             if ('content' in json && typeof json.content === 'string') {
               acc += json.content
               setMessages((m) => {
@@ -125,6 +130,8 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
     if (container && !(hideAutoPrompt && messages.length <= 2)) container.scrollTop = container.scrollHeight
   }, [hideAutoPrompt, messages])
 
+  const materials = resources.filter(item => item.kind !== 'search')
+  const searches = resources.filter(item => item.kind === 'search')
   return (
     <div className={cn('concert-chat flex min-h-0 flex-col rounded-xl border border-border bg-card', className)}>
       <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium text-foreground">
@@ -139,6 +146,9 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
         )}
         {messages.map((m, i) => hideAutoPrompt && i === 0 && m.content === autoPrompt ? null : (
           <Fragment key={i}>
+          {i === 1 && highlights.length > 0 && <section aria-label="导读重点" className="space-y-2 rounded-lg border border-primary/30 bg-primary/10 p-3 text-sm font-medium leading-relaxed text-foreground">
+            {highlights.map(highlight => <p key={highlight}>{highlight}</p>)}
+          </section>}
           <div className={cn('flex', m.role === 'user' ? 'justify-end' : 'justify-start')}>
             <div
               data-role={m.role}
@@ -157,9 +167,9 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
           </div>
           {i === 1 && m.role === 'assistant' && resources.length > 0 && (
             <section className="space-y-3 rounded-lg border border-border bg-muted/30 p-3" aria-label="拓展资料">
-              <h3 className="text-sm font-medium">拓展资料</h3>
+              <h3 className="text-sm font-medium">拓展资料（{materials.length} 条）</h3>
               <ul className="space-y-2 text-sm">
-                {resources.map(resource => (
+                {materials.map(resource => (
                   <li key={resource.url}>
                     <a className="block text-primary underline-offset-4 hover:underline" href={resource.url} target="_blank" rel="noopener noreferrer">
                       {resource.imageUrl && <Image
@@ -176,9 +186,10 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
                   </li>
                 ))}
               </ul>
-              {resources.some(resource => resource.kind === 'search') && <p className="text-xs text-muted-foreground">
-                搜索入口按曲名和作曲家打开平台结果。
-              </p>}
+              {searches.length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-border pt-2 text-xs">
+                <span className="text-muted-foreground">查找更多演奏</span>
+                {searches.map(item => <a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{item.title}</a>)}
+              </div>}
             </section>
           )}
           </Fragment>

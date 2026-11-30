@@ -4,12 +4,17 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRequireUser } from '@/lib/user-context'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
+import { Input } from '@/components/ui/input'
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { AnalysisHistoryPanel } from '@/components/analysis/history-panel'
 import { ScoreExplanationPanel } from '@/components/analysis/score-explanation-panel'
+import { SourceScorePreview } from '@/components/analysis/source-score-preview'
 import type { AnalysisResult } from '@/lib/score-analysis'
 import { getScorePitchClasses } from '@/lib/score-pitch-classes'
+import { fetchScoreLink } from '@/lib/analysis-source'
+import { musicTerm } from '@/lib/music-terms'
 import {
   BarChart,
   Bar,
@@ -34,6 +39,8 @@ import {
   KeyRound,
   Loader2,
   X,
+  History,
+  Link2,
 } from 'lucide-react'
 import { toast } from 'sonner'
 
@@ -62,6 +69,9 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
   const [sourceFileName, setSourceFileName] = useState<string | null>(null)
   const [analysisError, setAnalysisError] = useState('')
   const [inputTab, setInputTab] = useState('musicxml')
+  const [historyOpen, setHistoryOpen] = useState(false)
+  const [scoreLink, setScoreLink] = useState('')
+  const [linkLoading, setLinkLoading] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [openingHistoryId, setOpeningHistoryId] = useState<string | null>(null)
   const [historyOpenError, setHistoryOpenError] = useState<{ id: string; message: string } | null>(null)
@@ -81,7 +91,7 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
     toast.error(message)
   }
 
-  const analyze = async (input: { mode: 'musicxml'; file: File } | { mode: 'image'; file: File } | { mode: 'text'; notation: string }) => {
+  const analyze = async (input: { mode: 'musicxml'; file: File } | { mode: 'image'; file: File } | { mode: 'text'; notation: string; fileName?: string }) => {
     if (requestInFlight.current) return
     requestInFlight.current = true
     activeRequest.current?.abort()
@@ -94,7 +104,7 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
     setResult(null)
     setPreview(null)
     setAnalysisError('')
-    setSourceFileName(input.mode === 'text' ? null : input.file.name)
+    setSourceFileName(input.mode === 'text' ? input.fileName ?? null : input.file.name)
     try {
       let body: BodyInit
       let headers: HeadersInit | undefined
@@ -115,7 +125,7 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
           setPreview(uri)
           body = JSON.stringify({ mode: 'image', image: uri, fileName: input.file.name })
         } else {
-          body = JSON.stringify({ mode: 'text', notation: input.notation })
+          body = JSON.stringify({ mode: 'text', notation: input.notation, fileName: input.fileName })
         }
       }
       const res = await fetch('/api/analysis', { method: 'POST', headers, body, signal: controller.signal })
@@ -141,6 +151,25 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
     }
   }
 
+  const analyzeFile = async (file: File) => {
+    if (/\.abc$/i.test(file.name)) {
+      if (file.size > 200000) { showError('ABC 记谱文本不能超过20万字符'); return }
+      await analyze({ mode: 'text', notation: await file.text(), fileName: file.name })
+    } else if (/\.(?:png|jpe?g|webp)$/i.test(file.name)) {
+      await analyze({ mode: 'image', file })
+    } else await analyze({ mode: 'musicxml', file })
+  }
+
+  const analyzeLink = async () => {
+    setLinkLoading(true)
+    setAnalysisError('')
+    const controller = new AbortController()
+    activeRequest.current = controller
+    try { await analyzeFile(await fetchScoreLink(scoreLink, controller.signal)) }
+    catch (cause: unknown) { if (!controller.signal.aborted) showError(cause instanceof Error ? cause.message : '链接读取失败，请下载后上传') }
+    finally { setLinkLoading(false) }
+  }
+
   const openHistory = async (id: string) => {
     if (requestInFlight.current) return
     activeRequest.current?.abort()
@@ -162,6 +191,7 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
       setSourceFileName(data.fileName ?? null)
       setPreview(null)
       setScoreFile(null)
+      setHistoryOpen(false)
     } catch (cause: unknown) {
       if (request !== requestVersion.current) return
       setHistoryOpenError({ id, message: cause instanceof TypeError ? '暂时无法连接服务，请稍后重试' : cause instanceof Error ? cause.message : '暂时无法读取这份分析结果' })
@@ -186,8 +216,8 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
   const onPickScore = (file: File) => {
     setScoreFile(null)
     setAnalysisError('')
-    if (!/\.(musicxml|mxl|xml)$/i.test(file.name)) {
-      showError('请选择 .musicxml、.mxl 或 .xml 乐谱文件；图片请使用“乐谱图片”选项')
+    if (!/\.(musicxml|mxl|xml|abc)$/i.test(file.name)) {
+      showError('请选择 MusicXML、MXL、XML 或 ABC 文件；图片请使用“乐谱图片”选项')
       return
     }
     if (file.size > 8 * 1024 * 1024) {
@@ -211,14 +241,13 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
 
   const metrics = result
     ? [
-        { icon: KeyRound, label: result.music21 ? '谱面声明调性' : '调性判断', value: result.music21 ? result.music21.declaredKeys.join(' → ') || '未标注' : result.key ?? '未识别' },
+        { icon: KeyRound, label: '调式调性', value: musicTerm(result.music21 ? result.music21.estimatedKey?.name : result.key) },
         { icon: AudioLines, label: '音域跨度', value: result.range ?? '未识别' },
-        { icon: Palette, label: '和弦色彩倾向', value: result.chordColor ?? '未识别' },
+        { icon: Palette, label: '和弦色彩倾向', value: musicTerm(result.chordColor) },
         ...(result.music21 ? [
-          { icon: KeyRound, label: '算法推断调性', value: result.music21.estimatedKey ? `${result.music21.estimatedKey.name}${result.music21.estimatedKey.correlation === null ? '' : `（相关系数 ${result.music21.estimatedKey.correlation.toFixed(3)}）`}` : '无法推断' },
           { icon: Music2, label: '声部数', value: String(result.music21.partCount) },
           { icon: Hash, label: '休止符数', value: String(result.music21.restCount) },
-          { icon: AudioLines, label: '速度标记', value: result.music21.tempos.length ? `${result.music21.tempos.join('、')} BPM` : '未标注' },
+          { icon: AudioLines, label: '速度标记', value: result.music21.tempos.length ? `${result.music21.tempos.join('、')} 拍/分（BPM）` : '未标注' },
         ] : []),
       ]
     : []
@@ -227,30 +256,38 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
 
   return (
     <div className={`space-y-6 ${isStudent ? 'concert-module concert-analysis' : ''}`}>
-      <header>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
         <h1 className="font-serif text-3xl font-bold text-foreground">乐谱分析</h1>
         <p className="mt-1 text-sm text-muted-foreground">
           上传或粘贴乐谱，查看音符、节拍与和声。右侧 AI 讲解介绍作品背景，并推荐可核验的拓展资料。
         </p>
+        </div>
+        <Button variant="outline" size="sm" className="gap-2" disabled={analyzing || linkLoading} onClick={() => setHistoryOpen(true)}><History className="size-4" />分析历史</Button>
       </header>
 
-      <div className={isStudent ? 'concert-analysis-workspace' : 'space-y-6'}>
-      <aside className={isStudent ? 'concert-analysis-history' : undefined}><AnalysisHistoryPanel refreshVersion={historyVersion} openingId={openingHistoryId} disabled={analyzing} onOpen={(id) => void openHistory(id)} /></aside>
+      <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+        <SheetContent className="overflow-y-auto sm:max-w-xl">
+          <SheetHeader><SheetTitle>分析历史</SheetTitle><SheetDescription>打开以往的原谱、分析结果与讲解。</SheetDescription></SheetHeader>
+          <div className="p-4"><AnalysisHistoryPanel refreshVersion={historyVersion} openingId={openingHistoryId} disabled={analyzing} onOpen={(id) => void openHistory(id)} /></div>
+        </SheetContent>
+      </Sheet>
       <div className={isStudent ? 'concert-analysis-content' : 'space-y-6'}>
       {historyOpenError && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><span>{historyOpenError.message}</span><Button variant="outline" size="sm" onClick={() => void openHistory(historyOpenError.id)}>重试打开</Button></div>}
 
       {!result && !analyzing && (
         <Tabs value={inputTab} className="mx-auto max-w-2xl" onValueChange={(value) => { setInputTab(value); setAnalysisError('') }}>
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="musicxml">MusicXML 文件</TabsTrigger>
+          <TabsList className="grid w-full grid-cols-4">
+            <TabsTrigger value="musicxml">乐谱文件</TabsTrigger>
             <TabsTrigger value="image">乐谱图片</TabsTrigger>
             <TabsTrigger value="text">记谱文本</TabsTrigger>
+            <TabsTrigger value="link">文件链接</TabsTrigger>
           </TabsList>
           <TabsContent value="musicxml">
             <div className="space-y-4 rounded-xl border border-border bg-card p-5">
               <div>
                 <h2 className="font-medium text-foreground">用 music21 解析乐谱文件</h2>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">支持 .musicxml / .mxl / .xml，不超过 8 MiB。请从制谱软件导出 MusicXML；图片或 PDF 请先转换为乐谱文件。</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">支持 .musicxml / .mxl / .xml / .abc，不超过 8 MiB。图片请切换到“乐谱图片”。</p>
               </div>
               <button
                 type="button"
@@ -258,13 +295,13 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
                 className="flex w-full flex-col items-center rounded-xl border-2 border-dashed border-border bg-card/50 px-6 py-10 transition-colors hover:border-primary/50 hover:bg-primary/5"
               >
                 <FileMusic className="mb-3 h-8 w-8 text-primary/60" />
-                <span className="font-medium text-foreground">{scoreFile ? '重新选择乐谱文件' : '点击选择 MusicXML 乐谱'}</span>
+                <span className="font-medium text-foreground">{scoreFile ? '重新选择乐谱文件' : '点击选择乐谱文件'}</span>
               </button>
               <input
                 ref={scoreFileRef}
                 type="file"
-                accept=".musicxml,.mxl,.xml"
-                aria-label="选择 MusicXML 乐谱文件"
+                accept=".musicxml,.mxl,.xml,.abc"
+                aria-label="选择乐谱文件"
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0]
@@ -276,10 +313,19 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
                 <span className="min-w-0 break-all">{scoreFile.name} <span className="text-xs text-muted-foreground">（{(scoreFile.size / 1024).toFixed(1)} KiB）</span></span>
                 <Button variant="ghost" size="icon" aria-label="清除已选文件" onClick={() => { setScoreFile(null); setAnalysisError('') }}><X className="h-4 w-4" /></Button>
               </div>}
-              <Button className="w-full gap-2" disabled={!scoreFile || analyzing} onClick={() => { if (scoreFile) void analyze({ mode: 'musicxml', file: scoreFile }) }}>
+              <Button className="w-full gap-2" disabled={!scoreFile || analyzing} onClick={() => { if (scoreFile) void analyzeFile(scoreFile) }}>
                 <FileMusic className="h-4 w-4" />开始解析
               </Button>
               <p className="text-xs leading-relaxed text-muted-foreground"><a href="/examples/music21-demo.musicxml" download className="text-primary underline-offset-4 hover:underline">下载 MusicXML 示例乐谱</a>：项目编写的演示文件，不是真实学生作品。下载后可在此上传体验。</p>
+            </div>
+          </TabsContent>
+          <TabsContent value="link">
+            <div className="space-y-3 rounded-xl border border-border bg-card p-5">
+              <p className="text-xs leading-relaxed text-muted-foreground">粘贴公开的 HTTPS 乐谱文件直链，支持 MusicXML、MXL、ABC、PNG、JPG 和 WebP，不超过 8 MiB。提供方需允许浏览器跨域读取。</p>
+              <Input aria-label="乐谱文件链接" type="url" placeholder="https://…/score.musicxml" value={scoreLink} onChange={event => setScoreLink(event.target.value)} disabled={linkLoading} />
+              <Button className="w-full gap-2" disabled={!scoreLink.trim() || linkLoading} onClick={() => void analyzeLink()}>
+                {linkLoading ? <Loader2 className="size-4 animate-spin" /> : <Link2 className="size-4" />}读取并分析
+              </Button>
             </div>
           </TabsContent>
           <TabsContent value="image">
@@ -338,11 +384,11 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
       )}
 
       {result && (
-        <div className="grid gap-6 lg:grid-cols-5">
-          {/* 左侧：分析结果 */}
-          <div className="min-w-0 space-y-6 lg:col-span-3">
-            <div className="flex items-start justify-between">
-              <div>
+        <div className="grid items-start gap-6 lg:grid-cols-2 xl:grid-cols-[minmax(15rem,0.9fr)_minmax(0,1.1fr)_minmax(17rem,1fr)]">
+          <div className="min-w-0 lg:sticky lg:top-6"><SourceScorePreview key={resultSession} result={result} onChooseSource={startNewAnalysis} /></div>
+          <div className="min-w-0 space-y-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 break-words">
                 <h2 className="font-serif text-xl font-semibold text-foreground">
                   {result.title ?? '未命名乐谱'}
                 </h2>
@@ -355,7 +401,7 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
               </Button>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-3">
               {metrics.map((m) => (
                 <div key={m.label} className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -365,20 +411,15 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
                   <div className="mt-2 font-medium leading-snug text-foreground">{m.value}</div>
                 </div>
               ))}
-              <div className="rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40 sm:col-span-2 lg:col-span-3">
+              <div className="col-span-full rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Music2 className="h-4 w-4 text-primary" />
                   分析摘要
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-foreground/90">{result.summary ?? '未识别'}</p>
+                <p className="mt-2 text-sm leading-relaxed text-foreground/90">{musicTerm(result.summary)}</p>
               </div>
             </div>
 
-            <div className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs leading-relaxed text-muted-foreground">
-              <p>指标来源：{result.music21 ? `music21 ${result.music21.version} · MusicXML 实际解析` : result.provenance === 'musicxml' ? 'MusicXML 基础文本解析（非 music21）' : result.provenance === 'abc' ? 'ABC 基础文本解析（非 music21）' : '图片模型识别（非 music21），须对照原谱复核'}</p>
-              {result.music21 && <p>谱面声明调性来自乐谱标注；算法推断调性和和声解释供练习参考，相关系数不是正确率。</p>}
-              {result.warnings.map(warning => <p key={warning}>{warning}</p>)}
-            </div>
 
             <div className="rounded-xl border border-border bg-card p-5">
               <h3 className="mb-2 font-serif text-base font-semibold">{result.music21 ? '音符时间线' : '音高走向'}</h3>
@@ -397,21 +438,6 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
 
             {result.music21 && <>
               <section className="min-w-0 rounded-xl border border-border bg-card p-5">
-                <h3 id="note-analysis-preview" className="font-serif text-base font-semibold">音符解析预览</h3>
-                <p className="mb-4 mt-2 text-xs text-muted-foreground">展示前 {Math.min(40, result.music21.notes.length)} / {result.music21.notes.length} 个音符。起拍位置与时值均以四分音符为 1；“—”表示谱面未提供。</p>
-                <div role="region" aria-labelledby="note-analysis-preview" tabIndex={0} className={tablePreviewClass}>
-                  <Table>
-                    <TableHeader className="sticky top-0 z-10 bg-card"><TableRow><TableHead>音符</TableHead><TableHead>声部</TableHead><TableHead>小节</TableHead><TableHead>拍位</TableHead><TableHead>起拍位置</TableHead><TableHead>时值</TableHead><TableHead>声线</TableHead></TableRow></TableHeader>
-                    <TableBody>
-                      {result.music21.notes.slice(0, 40).map((note) => <TableRow key={note.index}>
-                        <TableCell>{note.note}</TableCell><TableCell>{note.part}</TableCell><TableCell>{note.measure ?? '—'}</TableCell><TableCell>{note.beat === null ? '—' : Number(note.beat.toFixed(3))}</TableCell><TableCell>{Number(note.offset.toFixed(3))}</TableCell><TableCell>{Number(note.duration.toFixed(3))}</TableCell><TableCell>{note.voice ?? '—'}</TableCell>
-                      </TableRow>)}
-                      {!result.music21.notes.length && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">暂无有音高的音符</TableCell></TableRow>}
-                    </TableBody>
-                  </Table>
-                </div>
-              </section>
-              <section className="min-w-0 rounded-xl border border-border bg-card p-5">
                 <h3 id="harmony-analysis-preview" className="font-serif text-base font-semibold">和声解析预览</h3>
                 <p className="mb-4 mt-2 text-xs text-muted-foreground">展示前 {Math.min(40, result.music21.chords.length)} / {result.music21.chords.length} 个和声切片。由同时发声的音组合识别，罗马数字为算法参考。</p>
                 <div role="region" aria-labelledby="harmony-analysis-preview" tabIndex={0} className={tablePreviewClass}>
@@ -419,7 +445,7 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
                     <TableHeader className="sticky top-0 z-10 bg-card"><TableRow><TableHead>小节 / 拍位</TableHead><TableHead>起拍位置</TableHead><TableHead>构成音</TableHead><TableHead>和弦名称</TableHead><TableHead>罗马数字</TableHead></TableRow></TableHeader>
                     <TableBody>
                       {result.music21.chords.slice(0, 40).map((chord, index) => <TableRow key={index}>
-                        <TableCell>{chord.measure ?? '—'} / {chord.beat === null ? '—' : Number(chord.beat.toFixed(3))}</TableCell><TableCell>{Number(chord.offset.toFixed(3))}</TableCell><TableCell>{chord.notes.join('、')}</TableCell><TableCell>{chord.name}</TableCell><TableCell>{chord.romanNumeral ?? '—'}</TableCell>
+                        <TableCell>{chord.measure ?? '—'} / {chord.beat === null ? '—' : Number(chord.beat.toFixed(3))}</TableCell><TableCell>{Number(chord.offset.toFixed(3))}</TableCell><TableCell>{chord.notes.join('、')}</TableCell><TableCell>{musicTerm(chord.name)}</TableCell><TableCell>{chord.romanNumeral ?? '—'}</TableCell>
                       </TableRow>)}
                       {!result.music21.chords.length && <TableRow><TableCell colSpan={5} className="text-center text-muted-foreground">暂无可识别的和声切片</TableCell></TableRow>}
                     </TableBody>
@@ -454,15 +480,19 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
               </> : <p className="py-8 text-center text-sm text-muted-foreground">{result.historyId ? '此记录缺少完整音高明细，重新分析可查看十二音级统计。' : '未识别到可用音高，暂无可靠统计数据。'}</p>}
             </div>
 
+            <section aria-label="指标来源" className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4 text-xs leading-relaxed text-muted-foreground">
+              <p>指标来源　{result.music21 ? `music21 ${result.music21.version} · MusicXML 实际解析` : result.provenance === 'musicxml' ? 'MusicXML 文本解析' : result.provenance === 'abc' ? 'ABC 文本解析' : '图片模型识别，须对照原谱复核'}</p>
+              {result.music21 && <p>调式、调性和和声名称为算法分析参考，请结合原谱复核。</p>}
+              {result.warnings.map(warning => <p key={warning}>{musicTerm(warning).replace('，与谱面明确标注的调号分开展示', '，请结合原谱复核')}</p>)}
+            </section>
           </div>
 
           {/* 右侧：对话窗口 */}
-          <div className="lg:col-span-2">
+          <div className="min-w-0 lg:col-span-2 xl:col-span-1">
             <ScoreExplanationPanel key={resultSession} result={result} className="h-[640px]" />
           </div>
         </div>
       )}
-      </div>
       </div>
     </div>
   )

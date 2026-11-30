@@ -10,6 +10,8 @@ import { SCORE_PERIODS, SCORE_STYLES, SCORE_TYPES, scoreClassificationValue } fr
 import { ScoreEditor } from '@/components/practice/score-editor'
 import { ScorePreview } from '@/components/practice/score-preview'
 import { ScoreCover } from '@/components/practice/score-cover'
+import { ScoreDownloadButton } from '@/components/practice/score-download-button'
+import { matchesScoreQuery } from '@/lib/score-search'
 import { errorMessage, jsonBody, teachingApi, teachingDate } from '@/components/teaching/api'
 import { AdminNotice, AdminPageHeader, AdminTable, type AdminColumn } from '@/components/teacher/admin-table'
 import { Badge } from '@/components/ui/badge'
@@ -72,7 +74,7 @@ function ScoreManagementContent() {
   useEffect(() => { if (searchParams.get('upload') === '1') setUploadOpen(true) }, [searchParams])
 
   const filtered = useMemo(() => scores.filter(score =>
-    (!query.trim() || `${score.title} ${score.composer}`.toLowerCase().includes(query.trim().toLowerCase())) &&
+    matchesScoreQuery(score, query) &&
     (category === 'all' || score.category === category) &&
     (scoreType === 'all' || score.score_type === scoreType) &&
     (period === 'all' || score.period === period) &&
@@ -117,18 +119,18 @@ function ScoreManagementContent() {
   }
 
   const columns: AdminColumn<Score>[] = [
-    { key: 'title', label: '曲目 / 作曲家', render: score => <button type="button" data-score-selected={editor?.score.id === score.id} aria-label={`编辑琴谱${score.title}`} aria-pressed={editor?.score.id === score.id} disabled={editorSaving} onClick={() => selectScore(score)} className="flex min-w-36 max-w-60 items-center gap-3 rounded-md text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"><div className="size-11 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><ScoreCover score={score} /></div><div className="min-w-0"><p className="truncate font-medium">{score.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{score.composer}</p><p className="mt-1 hidden text-[10px] text-muted-foreground 2xl:block">上传于 {teachingDate(score.created_at)}</p></div></button> },
+    { key: 'title', label: '曲目 / 作曲家', render: score => <button type="button" data-score-selected={editor?.score.id === score.id} aria-label={`编辑琴谱${score.title}`} aria-pressed={editor?.score.id === score.id} disabled={editorSaving} onClick={() => selectScore(score)} className="flex min-w-36 max-w-60 items-center gap-3 rounded-md text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"><div className="aspect-video w-16 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><ScoreCover score={score} /></div><div className="min-w-0"><p className="truncate font-medium">{score.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{score.composer}</p><p className="mt-1 hidden text-[10px] text-muted-foreground 2xl:block">上传于 {teachingDate(score.created_at)}</p></div></button> },
     { key: 'category', label: '类型 / 时期 / 风格', render: score => <div className="min-w-20 text-xs leading-5"><p>{categories[score.category]} · {scoreClassificationValue(SCORE_TYPES, score.score_type) ?? '类型未设置'}</p><p className="text-muted-foreground">{scoreClassificationValue(SCORE_PERIODS, score.period) ?? '时期未设置'} · {score.score_style ? `风格 ${score.score_style}` : '风格未设置'}</p></div> },
     { key: 'published', label: '发布状态', render: score => <Badge variant={score.published ? 'default' : 'secondary'}>{score.published ? '已发布' : '未发布'}</Badge> },
     { key: 'classes', label: '可见班级', render: score => <span className="inline-block min-w-16 max-w-28 text-xs leading-5">{score.target_classes?.length ? score.target_classes.join('、') : '全部班级'}</span> },
-    { key: 'actions', label: '操作', render: score => <div className="flex items-center gap-0.5"><Button size="icon" variant="ghost" aria-label={`编辑${score.title}`} disabled={editorSaving || busyId === score.id} onClick={() => selectScore(score)}><Pencil className="size-3.5" /></Button><DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`${score.title}的更多操作`} disabled={editorSaving || busyId === score.id}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => setPreview(score)}><Eye className="size-4" />查看琴谱</DropdownMenuItem><DropdownMenuItem onSelect={() => void changePublication(score)}>{score.published ? '取消发布' : '发布琴谱'}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setDeleting(score)}><Trash2 className="size-4" />删除琴谱</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
+    { key: 'actions', label: '操作', render: score => <div className="flex items-center gap-0.5"><Button size="icon" variant="ghost" aria-label={`编辑${score.title}`} disabled={editorSaving || busyId === score.id} onClick={() => selectScore(score)}><Pencil className="size-3.5" /></Button><ScoreDownloadButton score={score} compact /><DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`${score.title}的更多操作`} disabled={editorSaving || busyId === score.id}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => setPreview(score)}><Eye className="size-4" />查看琴谱</DropdownMenuItem><DropdownMenuItem onSelect={() => void changePublication(score)}>{score.published ? '取消发布' : '发布琴谱'}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setDeleting(score)}><Trash2 className="size-4" />删除琴谱</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
   ]
 
   if (!user) return null
   return <div className="space-y-6">
     <AdminPageHeader title="琴谱管理" description="维护课堂曲库，分别上传封面与谱面，为学生提供清晰的练习内容。" actions={<Button disabled={loading || Boolean(error) || editorSaving} onClick={() => setUploadOpen(true)}><Upload className="h-4 w-4" />上传 / 批量上传</Button>} />
     <div className="admin-filter-bar flex flex-wrap gap-3 rounded-xl border border-border bg-card p-4">
-      <div className="relative min-w-52 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="搜索曲名或作曲家" className="pl-9" placeholder="搜索曲名或作曲家" value={query} onChange={event => setQuery(event.target.value)} /></div>
+      <div className="relative min-w-52 flex-1"><Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="琴谱关键词搜索" className="pl-9" placeholder="搜索曲名、作曲家或关键词" value={query} onChange={event => setQuery(event.target.value)} /></div>
       <Select value={category} onValueChange={setCategory}><SelectTrigger aria-label="分类筛选" className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部分类</SelectItem><SelectItem value="domestic">国内</SelectItem><SelectItem value="foreign">国外</SelectItem></SelectContent></Select>
       <Select value={scoreType} onValueChange={setScoreType}><SelectTrigger aria-label="类型筛选" className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem>{SCORE_TYPES.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent></Select>
       <Select value={period} onValueChange={setPeriod}><SelectTrigger aria-label="时期筛选" className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部时期</SelectItem>{SCORE_PERIODS.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>

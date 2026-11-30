@@ -32,6 +32,13 @@ test('analysis authenticates file uploads, runs music21 and signs only actual co
     assert.equal(result.noteCount, 1)
     assert.equal(result.fileName, 'piano.musicxml')
     assert.equal(typeof result.historyId, 'string')
+    assert.deepEqual(result.scoreSource, { format: 'musicxml', name: 'piano.musicxml', encoding: 'base64' })
+    assert.equal('sourceContent' in result, false)
+    const { GET } = await import('../app/api/analysis/history/[id]/source/route')
+    const sourceResponse = await GET(new Request('http://localhost/api/analysis/history/' + String(result.historyId) + '/source', { headers: { cookie } }), { params: Promise.resolve({ id: String(result.historyId) }) })
+    assert.equal(sourceResponse.status, 200)
+    const source = await sourceResponse.json() as { content: string }
+    assert.equal(Buffer.from(source.content, 'base64').toString('utf8'), xml)
     const saved = await createLocalDatabaseClient().from('score_analyses').select('id').eq('user_id', owner)
     assert.equal(saved.error, null)
     assert.equal(Array.isArray(saved.data) ? saved.data.length : 0, 1)

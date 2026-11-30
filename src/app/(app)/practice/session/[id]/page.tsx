@@ -16,8 +16,10 @@ import { ScoreViewport, type ScoreViewportPage } from '@/components/practice/sco
 import { ScorePageNavigation } from '@/components/practice/score-page-navigation'
 import { ScoreCover } from '@/components/practice/score-cover'
 import { getScoreSpread, INITIAL_SCORE_VIEW, MAX_SCORE_ZOOM, MIN_SCORE_ZOOM, zoomScoreAt, type ScoreSpreadSize, type ScoreView } from '@/components/practice/score-viewport-math'
+import { advanceSpeechReminder, INITIAL_SPEECH_REMINDER, type PracticeSound } from '@/components/practice/practice-sound'
+import { createPracticeSoundMonitor, type PracticeSoundMonitor } from '@/components/practice/practice-sound-monitor'
 
-type MicStatus = 'preparing' | 'recording' | 'denied' | 'stopped'
+type MicStatus = 'idle' | 'preparing' | 'recording' | 'denied' | 'stopped'
 const pad = (n: number) => String(n).padStart(2, '0')
 
 async function jsonResponse<T>(res: Response): Promise<T> {
@@ -39,9 +41,13 @@ function PracticeSession() {
   const [score, setScore] = useState<Score | null>(null)
   const [loadError, setLoadError] = useState('')
   const [elapsed, setElapsed] = useState(0)
+  const [started, setStarted] = useState(false)
+  const [scoreReady, setScoreReady] = useState(false)
+  const [scoreImageError, setScoreImageError] = useState(false)
+  const [scoreLoadAttempt, setScoreLoadAttempt] = useState(0)
   const [paused, setPaused] = useState(false)
   const [pauseCount, setPauseCount] = useState(0)
-  const [mic, setMic] = useState<MicStatus>('preparing')
+  const [mic, setMic] = useState<MicStatus>('idle')
   const [micError, setMicError] = useState('')
   const [saving, setSaving] = useState(false)
   const [ended, setEnded] = useState(false)
@@ -53,6 +59,13 @@ function PracticeSession() {
   const [scoreFocused, setScoreFocused] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [leaveOpen, setLeaveOpen] = useState(false)
+  const [sound, setSound] = useState<PracticeSound | 'loading' | 'unavailable'>('loading')
+  const [speechReminder, setSpeechReminder] = useState(false)
+  const startedRef = useRef(false)
+  const soundMonitor = useRef<PracticeSoundMonitor | null>(null)
+  const speechStreak = useRef(INITIAL_SPEECH_REMINDER)
+  const requestingMic = useRef(false)
+  const pendingAudioContext = useRef<AudioContext | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<Blob[]>([])
@@ -76,6 +89,25 @@ function PracticeSession() {
   const doubleView = end - start === 2 && Boolean(pages[start]?.image_url && pages[start + 1]?.image_url)
 
   useEffect(() => {
+    if (!score || startedRef.current) return
+    setScoreReady(false)
+    setScoreImageError(false)
+    const visible = getScorePages(score).slice(start, end).filter(item => item.image_url)
+    if (!visible.length) { setScoreReady(true); return }
+    if (visible.some(item => item.file_type === 'application/pdf' || /\.pdf(?:\?|$)/i.test(item.file_name ?? item.image_url ?? ''))) return
+    let remaining = visible.length
+    let failed = false
+    const images = visible.map(item => {
+      const image = new Image()
+      image.onload = () => { if (--remaining === 0 && !failed) setScoreReady(true) }
+      image.onerror = () => { failed = true; setScoreImageError(true) }
+      image.src = item.image_url!
+      return image
+    })
+    return () => images.forEach(image => { image.onload = null; image.onerror = null })
+  }, [score, scoreLoadAttempt, start, end])
+
+  useEffect(() => {
     if (!user) return
     const controller = new AbortController()
     fetch(`/api/scores/${id}?user_id=${user.id}`, { signal: controller.signal })
@@ -88,15 +120,23 @@ function PracticeSession() {
   }, [id, user, resetScoreViews])
 
   const startMic = useCallback(async () => {
-    if (endedRef.current) return
+    if (endedRef.current || requestingMic.current || recorderRef.current?.state === 'recording') return
+    requestingMic.current = true
     const generation = ++micGenerationRef.current
     setMic('preparing')
     setMicError('')
+    let context: AudioContext | null = null
     try {
+      // Create/resume the audio context during the user's click, before permission resolves.
+      if (typeof AudioContext !== 'undefined') {
+        try { context = new AudioContext({ sampleRate: 16000 }); pendingAudioContext.current = context; void context.resume().catch(() => {}) }
+        catch { context = null }
+      }
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('当前浏览器不支持在线录音，请使用支持麦克风的浏览器。')
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
       if (generation !== micGenerationRef.current || endedRef.current) {
         stream.getTracks().forEach((track) => track.stop())
+        void context?.close().catch(() => {})
         return
       }
       if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
@@ -106,36 +146,80 @@ function PracticeSession() {
       const recorder = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream)
       recorderRef.current = recorder
       recorder.ondataavailable = (event: BlobEvent) => { if (event.data.size) chunksRef.current.push(event.data) }
-      recorder.onerror = () => { setMic('denied'); setMicError('录音发生错误，可重新启用麦克风。') }
+      recorder.onerror = () => {
+        soundMonitor.current?.close()
+        setSound('unavailable')
+        setMic('denied')
+        setMicError('录音发生错误，可重新启用麦克风。')
+      }
       recorder.start(1000)
       if (pausedRef.current) recorder.pause()
       setMic('recording')
+      soundMonitor.current?.close()
+      setSound(context ? 'loading' : 'unavailable')
+      if (context) soundMonitor.current = createPracticeSoundMonitor(context, stream, {
+        onReady: () => setSound('unknown'),
+        onSound: (next, durationMs) => {
+          if (endedRef.current || pausedRef.current) return
+          setSound(next)
+          const update = advanceSpeechReminder(speechStreak.current, next, durationMs)
+          speechStreak.current = update.state
+          if (next === 'piano' || next === 'mixed') setSpeechReminder(false)
+          if (update.remind) setSpeechReminder(true)
+        },
+        onUnavailable: () => setSound('unavailable'),
+      })
+      soundMonitor.current?.setPaused(pausedRef.current)
+      const track = stream.getAudioTracks()[0]
+      track?.addEventListener('ended', () => {
+        if (generation !== micGenerationRef.current || endedRef.current) return
+        soundMonitor.current?.close()
+        setSound('unavailable')
+        setMic('denied')
+        setMicError('麦克风已断开，可重新启用。')
+      }, { once: true })
     } catch (cause: unknown) {
+      void context?.close().catch(() => {})
       if (generation !== micGenerationRef.current) return
+      soundMonitor.current?.close()
+      streamRef.current?.getTracks().forEach(track => track.stop())
+      setSound('unavailable')
       setMic('denied')
       setMicError(cause instanceof Error && cause.name !== 'NotAllowedError' ? cause.message : '未获得麦克风权限。允许访问后可重新启用，计时仍会保留。')
+    } finally {
+      pendingAudioContext.current = null
+      requestingMic.current = false
     }
   }, [])
 
-  useEffect(() => {
-    if (!score) return
+  const startPractice = () => {
+    if (!scoreReady || startedRef.current) return
     const now = Date.now()
+    startedRef.current = true
     clockRef.current = { startedAt: new Date(now).toISOString(), runningSince: now, accumulatedMs: 0, recordId: crypto.randomUUID() }
-    endedRef.current = false
-    pausedRef.current = false
+    setStarted(true)
+    if (user) {
+      try { sessionStorage.setItem(`zhiyin-practiced:${user.id}`, new Date(now + 8 * 3600_000).toISOString().slice(0, 10)) }
+      catch { /* Practice remains available when optional session storage is disabled. */ }
+    }
     void startMic()
+  }
+
+  useEffect(() => {
     const interval = setInterval(() => {
-      if (endedRef.current || pausedRef.current) return
+      if (!startedRef.current || endedRef.current || pausedRef.current) return
       const clock = clockRef.current
       setElapsed(Math.floor((clock.accumulatedMs + Date.now() - clock.runningSince) / 1000))
     }, 250)
     return () => {
       clearInterval(interval)
       cancelMicRequest()
+      soundMonitor.current?.close()
+      void pendingAudioContext.current?.close().catch(() => {})
       if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop()
       streamRef.current?.getTracks().forEach((track) => track.stop())
     }
-  }, [score, startMic, cancelMicRequest])
+  }, [cancelMicRequest])
 
   useEffect(() => {
     if (!scoreFocused) return
@@ -149,7 +233,7 @@ function PracticeSession() {
   }, [scoreFocused, doubleView, resetScoreViews])
 
   const togglePause = () => {
-    if (endedRef.current) return
+    if (!startedRef.current || endedRef.current) return
     const next = !pausedRef.current
     const clock = clockRef.current
     if (next) {
@@ -160,12 +244,17 @@ function PracticeSession() {
     } else { clock.runningSince = Date.now() }
     pausedRef.current = next
     setPaused(next)
+    soundMonitor.current?.setPaused(next)
+    speechStreak.current = advanceSpeechReminder(speechStreak.current, 'paused', 0).state
+    setSpeechReminder(false)
     const recorder = recorderRef.current
     if (next && recorder?.state === 'recording') recorder.pause()
     if (!next && recorder?.state === 'paused') recorder.resume()
   }
 
   const captureRecording = async () => {
+    soundMonitor.current?.close()
+    void pendingAudioContext.current?.close().catch(() => {})
     if (saveDraftRef.current.audioBlob) return
     const recorder = recorderRef.current
     ++micGenerationRef.current
@@ -182,7 +271,7 @@ function PracticeSession() {
   }
 
   const finish = async () => {
-    if (!user || !score || savingRef.current) return
+    if (!user || !score || !startedRef.current || savingRef.current) return
     savingRef.current = true
     setSaving(true)
     setSaveError('')
@@ -227,6 +316,8 @@ function PracticeSession() {
   const leave = async () => {
     endedRef.current = true
     ++micGenerationRef.current
+    soundMonitor.current?.close()
+    void pendingAudioContext.current?.close().catch(() => {})
     if (recorderRef.current?.state !== 'inactive') recorderRef.current?.stop()
     streamRef.current?.getTracks().forEach((track) => track.stop())
     router.replace(taskId ? `/tasks/${encodeURIComponent(taskId)}` : '/practice')
@@ -238,6 +329,7 @@ function PracticeSession() {
     alt: `${score?.title}${pages.length > 1 ? `第 ${from + offset + 1} 页` : ''}完整琴谱`,
   }] : [])
   const time = `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor((elapsed % 3600) / 60))}:${pad(elapsed % 60)}`
+  const soundLabel = sound === 'piano' ? '检测到琴声' : sound === 'speech' ? '检测到人声' : sound === 'mixed' ? '琴声与人声' : sound === 'loading' ? '声音提醒准备中' : sound === 'unavailable' ? '声音提醒暂不可用' : '正在聆听'
 
   if (loadError) return <div className="space-y-4 py-16 text-center"><p role="alert" className="text-destructive">{loadError}</p><Button onClick={() => router.replace('/practice')}>返回琴谱库</Button></div>
 
@@ -264,7 +356,7 @@ function PracticeSession() {
     <div data-score-focused={scoreFocused ? '' : undefined} className={`fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-background text-foreground pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] ${user?.role === 'student' ? 'concert-practice' : ''}`}>
       <header className={`concert-practice-header ${scoreFocused ? 'hidden' : 'grid'} shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-b border-border bg-card px-4 py-2 md:px-6 min-[60rem]:landscape:grid-cols-[minmax(0,1fr)_auto_auto]`}>
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" disabled={saving} onClick={() => setLeaveOpen(true)} aria-label="返回琴谱库" className="pointer-coarse:size-11"><ArrowLeft className="h-5 w-5" /></Button>
+          <Button variant="ghost" size="icon" disabled={saving} onClick={() => { if (startedRef.current) setLeaveOpen(true); else void leave() }} aria-label="返回琴谱库" className="pointer-coarse:size-11"><ArrowLeft className="h-5 w-5" /></Button>
           {score && user?.role === 'student' && <ScoreCover score={score} className="concert-practice-cover md:max-xl:landscape:h-10! md:max-xl:landscape:w-8! min-[60rem]:max-lg:landscape:hidden!" />}
           <div className="min-w-0"><h1 title={score?.title} className="truncate font-serif text-lg font-semibold">{score?.title ?? '正在准备琴谱…'}</h1><p className="truncate text-xs text-muted-foreground">{score?.composer}{score && ` · ${scoreClassificationValue(SCORE_TYPES, score.score_type) ?? '类型未设置'} · ${scoreClassificationValue(SCORE_PERIODS, score.period) ?? '时期未设置'}`}{score?.score_style ? ` · 风格 ${score.score_style}` : ''}{taskId ? ' · 任务练习' : ' · 沉浸练习'}</p></div>
         </div>
@@ -277,11 +369,14 @@ function PracticeSession() {
         </div>
       </header>
       {!scoreFocused && score?.tips && <div className="max-h-[14dvh] shrink-0 overflow-y-auto border-b border-border bg-primary/5 px-5 py-2 text-xs leading-relaxed text-primary">教师提醒：{score.tips}</div>}
+      {speechReminder && !paused && !ended && <div role="status" aria-label="练琴声音提醒" className="flex shrink-0 items-center justify-between gap-3 border-b border-primary/30 bg-card px-5 py-3 text-sm">
+        <p>这段时间主要检测到人声，已经约 30 秒了。准备好后继续练琴吧。</p><Button variant="ghost" size="sm" onClick={() => setSpeechReminder(false)}>知道了</Button>
+      </div>}
       <div className="relative flex min-h-0 flex-1">
         <section aria-label="琴谱显示区域" className="concert-score-stage flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/20">
           {scoreFocused && <div role="toolbar" aria-label="全屏看谱控制" className={`${scoreTools} z-20 m-2 shrink-0 justify-end self-end rounded-lg bg-card/95 p-1 shadow-sm`}>{pageControls}{scoreZoomControls}<Button variant="outline" size="sm" onClick={toggleScoreFocus} className="gap-2" title="退出全屏看谱（Esc）"><Minimize className="h-4 w-4" />退出全屏</Button></div>}
-          <div className="min-h-0 flex-1">
-          {!score ? <div className="flex h-full items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" />正在加载琴谱…</div> : page?.image_url ? pdf ? <iframe src={`${page.image_url.split('#')[0]}#${scoreView.zoom === 1 ? 'view=Fit&zoom=page-fit' : `zoom=${Math.round(scoreView.zoom * 100)}`}`} title={`${score.title}完整 PDF 琴谱`} className="h-full min-h-full w-full border-0" /> : <ScoreViewport key={`${score.id}-${start}-${size}`} spread={{
+          <div className="relative min-h-0 flex-1">
+          {!score ? <div className="flex h-full items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" />正在加载琴谱…</div> : page?.image_url ? pdf ? <iframe key={`${score.id}-${pageIndex}-${scoreLoadAttempt}`} onLoad={() => setScoreReady(true)} onError={() => setScoreImageError(true)} src={`${page.image_url.split('#')[0]}#${scoreView.zoom === 1 ? 'view=Fit&zoom=page-fit' : `zoom=${Math.round(scoreView.zoom * 100)}`}`} title={`${score.title}完整 PDF 琴谱`} className="h-full min-h-full w-full border-0" /> : <ScoreViewport key={`${score.id}-${start}-${size}`} spread={{
             current: spreadPages(start, end),
             previous: spreadPages(previous, start),
             next: spreadPages(next, end + size),
@@ -290,6 +385,11 @@ function PracticeSession() {
               if (destination !== null) changePage(destination)
             },
           }} view={scoreView} onChange={setScoreView} rightPane={doubleView ? { view: rightScoreView, onChange: setRightScoreView } : undefined} /> : <div className="flex h-full min-h-72 flex-col items-center justify-center gap-4 p-8 text-center"><FileMusic className="h-14 w-14 text-primary/40" /><h2 className="font-serif text-2xl">{score.title}</h2><p className="max-w-md text-sm leading-relaxed text-muted-foreground">该曲目暂未上传谱面文件。可继续计时练习，或请教师补充琴谱。</p></div>}
+          {score && !started && <div className="absolute inset-0 z-30 flex items-center justify-center bg-background/65 p-5">
+            <div role="status" className="max-w-sm space-y-4 rounded-xl border border-primary/30 bg-card p-6 text-center shadow-lg">
+              {scoreReady ? <><h2 className="font-serif text-xl">准备好开始了吗？</h2><p className="text-sm leading-relaxed text-muted-foreground">点击开始后计时，并请求麦克风用于录音和声音提醒。也可以不录音练习。</p><Button onClick={startPractice} className="gap-2"><Play className="size-4" />开始练习</Button></> : scoreImageError ? <><p>谱面加载失败，请重新加载。</p><Button variant="outline" onClick={() => setScoreLoadAttempt(value => value + 1)}>重新加载谱面</Button></> : <><Loader2 className="mx-auto size-6 animate-spin text-primary" /><p>正在准备谱面…</p></>}
+            </div>
+          </div>}
           </div>
         </section>
         {assistantOpen && <aside aria-label="知音 AI 助教" className="absolute inset-y-0 right-0 z-10 flex w-80 max-w-full flex-col border-l border-border bg-background p-3 shadow-xl sm:w-96 xl:pointer-fine:landscape:static xl:pointer-fine:landscape:shrink-0"><div className="mb-2 flex items-center justify-between text-sm"><span className="text-primary">知音 · AI 助教</span><Button variant="ghost" size="icon" onClick={() => setAssistantOpen(false)} aria-label="关闭 AI 助教" className="pointer-coarse:size-11"><X className="h-4 w-4" /></Button></div><ChatPanel className="min-h-0 flex-1" context={{ kind: 'score', name: score?.title }} placeholder="询问指法、节奏与练习方法…" /></aside>}
@@ -297,8 +397,8 @@ function PracticeSession() {
       {!scoreFocused && micError && !ended && <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-card px-5 py-2"><p className="text-xs text-muted-foreground">{micError}</p><Button size="sm" variant="outline" onClick={() => void startMic()} className="shrink-0 gap-2"><RotateCcw className="h-3.5 w-3.5" />启用录音</Button></div>}
       {saveError && <div role="alert" className="shrink-0 border-t border-destructive/30 bg-destructive/5 px-5 py-3 text-sm text-destructive">存档未完成：{saveError}。练习已停止计时，录音仍保留在当前页面，请点击「重试保存」。</div>}
       <footer className={`concert-practice-footer ${scoreFocused ? 'hidden' : 'flex'} shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-3 md:px-6 md:max-xl:landscape:py-2! pointer-coarse:[&_button]:min-h-11`}>
-        <div className="flex items-center gap-5"><div><p className="text-[10px] tracking-wider text-muted-foreground">有效练习时长</p><div role="timer" aria-label="有效练习时长" className="font-mono text-3xl font-semibold tabular-nums tracking-wide text-primary">{time}</div></div><div className="space-y-1"><p className="flex items-center gap-2 text-sm">{mic === 'recording' && !ended ? <><span className={`h-2 w-2 rounded-full ${paused ? 'bg-primary' : 'animate-pulse bg-destructive'}`} />{paused ? '录音暂停' : '正在录音'}</> : <><MicOff className="h-4 w-4 text-muted-foreground" />{ended ? '已结束' : mic === 'preparing' ? '准备录音…' : '未录音'}</>}</p><p className="text-[10px] text-muted-foreground">{paused && !ended ? '计时已暂停' : `已暂停 ${pauseCount} 次`}</p></div></div>
-        <div className="flex items-center gap-2"><Button variant="outline" onClick={togglePause} disabled={!score || ended || saving} className="gap-2">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{paused ? '继续' : '暂停'}</Button><Button onClick={() => void finish()} disabled={!score || saving} className="gap-2">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saveError ? <RotateCcw className="h-4 w-4" /> : <Square className="h-4 w-4" />}{saving ? '正在存档…' : saveError ? '重试保存' : '结束并保存'}</Button></div>
+        <div className="flex items-center gap-5"><div><p className="text-[10px] tracking-wider text-muted-foreground">有效练习时长</p><div role="timer" aria-label="有效练习时长" className="font-mono text-3xl font-semibold tabular-nums tracking-wide text-primary">{time}</div></div><div className="space-y-1"><p className="flex items-center gap-2 text-sm">{mic === 'recording' && !ended ? <><span className={`h-2 w-2 rounded-full ${paused ? 'bg-primary' : 'animate-pulse bg-destructive'}`} />{paused ? '录音暂停' : '正在录音'}</> : <><MicOff className="h-4 w-4 text-muted-foreground" />{ended ? '已结束' : mic === 'preparing' ? '准备录音…' : '未录音'}</>}</p><p className="text-[10px] text-muted-foreground">{!started ? '等待开始' : paused && !ended ? '计时已暂停' : `已暂停 ${pauseCount} 次`}</p>{started && !paused && !ended && mic === 'recording' && <p className="text-[10px] text-muted-foreground" aria-label="声音识别状态">{soundLabel}</p>}</div></div>
+        {started && <div className="flex items-center gap-2"><Button variant="outline" onClick={togglePause} disabled={ended || saving} className="gap-2">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{paused ? '继续' : '暂停'}</Button><Button onClick={() => void finish()} disabled={saving} className="gap-2">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saveError ? <RotateCcw className="h-4 w-4" /> : <Square className="h-4 w-4" />}{saving ? '正在存档…' : saveError ? '重试保存' : '结束并保存'}</Button></div>}
       </footer>
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}><DialogContent><DialogHeader><DialogTitle>本次练习尚未存档</DialogTitle><DialogDescription>返回将放弃当前录音与计时。如需保留，请结束并保存。</DialogDescription></DialogHeader><div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" onClick={() => setLeaveOpen(false)}>继续练习</Button><Button variant="outline" onClick={() => void leave()}>放弃并返回</Button><Button onClick={() => void finish()} disabled={!score}>结束并保存</Button></div></DialogContent></Dialog>
     </div>

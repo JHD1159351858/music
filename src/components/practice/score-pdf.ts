@@ -133,3 +133,12 @@ export async function renderScorePdf(file: File, groups: readonly (readonly numb
     return groups.map(group => group.map(number => files.get(number)!))
   })
 }
+
+export function extractPdfCover(file: File, signal: AbortSignal): Promise<File> {
+  return readPdf(file, signal, pdf => readPage(pdf, 1, 1100, signal, async canvas => {
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(value => value ? resolve(value) : reject(new Error('无法提取 PDF 封面')), 'image/jpeg', 0.87)
+    })
+    return new File([blob], file.name.replace(/\.pdf$/i, '') + '-封面.jpg', { type: blob.type })
+  }))
+}

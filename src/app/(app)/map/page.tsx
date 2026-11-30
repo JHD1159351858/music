@@ -7,7 +7,7 @@ import { ChatPanel } from '@/components/chat-panel'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { MusicMapViewport } from '@/components/map/music-map-viewport'
-import { MapPortraits } from '@/components/map/map-portraits'
+import { MusicWorldViewport } from '@/components/map/music-world-viewport'
 import { MapMusicianEditor, type MapMusicianDraft } from '@/components/map/map-musician-editor'
 import type { MapPoint } from '@/components/map/map-viewport-math'
 import { CHINA_MAP_REVISION, type MapKind, type MapMusician } from '@/lib/map-musician-types'
@@ -76,7 +76,6 @@ export default function MusicMapPage() {
 
   const canManage = active?.origin === 'custom' && active.teacher_id === user.id && user.role === 'teacher'
   const needsNewPoint = active?.map_kind === 'china' && active.map_revision !== CHINA_MAP_REVISION
-  const chinaPortraits = map === 'china' ? composers.filter(person => litIds.has(person.id) && person.map_revision === CHINA_MAP_REVISION) : []
 
   function selectMusician(id: string) {
     setActiveId(id)
@@ -132,7 +131,7 @@ export default function MusicMapPage() {
           {(
             [
               { key: 'china', label: '中国音乐史', icon: Landmark },
-              { key: 'europe', label: '欧洲音乐史', icon: Globe2 },
+              { key: 'europe', label: '西方音乐史', icon: Globe2 },
             ] as const
           ).map((m) => (
             <Button
@@ -180,57 +179,12 @@ export default function MusicMapPage() {
       <section aria-label="音乐史地图与人物资料" className="overflow-hidden rounded-xl border border-border bg-card">
         <ResizablePanelGroup orientation="horizontal" className={cn('!block !h-auto lg:!flex', map === 'china' ? 'lg:!h-[clamp(34rem,65dvh,49rem)]' : 'lg:!h-[clamp(36rem,calc(100dvh-18rem),60rem)]')}>
           <ResizablePanel id="music-history-map" defaultSize="66.67%" minSize="30%" className="lg:h-full">
-          <div role="region" aria-label={map === 'china' ? '中国音乐史地图' : '欧洲音乐史地图'} className="min-w-0 lg:h-full">
-            <MusicMapViewport key={map} src={map === 'china' ? CHINA_MAP_SRC : '/maps/europe.png'} title={map === 'china' ? '中国标准地图' : '欧洲地图'} era={currentEra?.label} selectingPoint={!!placement} onSelectPoint={point => { if (placement) { setEditor({ ...placement, point }); setPlacement(null) } }}
-              imageSize={map === 'china' ? CHINA_MAP_SIZE : undefined}
-              darkDisplay={map === 'china' && user.role === 'student'}
-              renderOverlay={map === 'china' ? (fitted, zoom) => (
-                <MapPortraits people={chinaPortraits} fitted={fitted} zoom={zoom} selectedId={activeId} disabled={!!placement} onSelect={selectMusician} />
-              ) : undefined}
-              attribution={map === 'china' ? <>
-                <a href="https://www.mnr.gov.cn/sj/sjfw/ch/" target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">自然资源部标准地图</a>
-                <span className="rounded-sm border border-border px-1.5 py-0.5 tabular-nums">原图审图号 GS(2023)2767号</span>
-                <a href={CHINA_MAP_SRC} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline sm:ml-auto">查看标准原图<ExternalLink className="size-3" /></a>
-              </> : undefined}>
-              {map === 'europe' && composers.map((c) => {
-                const lit = litIds.has(c.id)
-                return (
-                  <button
-                    key={c.id}
-                    onClick={() => { if (lit && !placement) selectMusician(c.id) }}
-                    disabled={!lit}
-                    aria-label={`选择${c.name}`}
-                    aria-pressed={active?.id === c.id}
-                    style={{ left: `${c.x}%`, top: `${c.y}%` }}
-                    className={cn(
-                      'group absolute h-12 w-12 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:h-14 sm:w-14',
-                      active?.id === c.id ? 'z-20' : 'z-10',
-                      lit ? 'opacity-100' : 'pointer-events-none scale-75 opacity-0'
-                    )}
-                  >
-                    <span className="relative mx-auto block w-fit">
-                      <span aria-hidden className={cn('absolute -inset-1.5 rounded-full border border-primary/25 bg-primary/10', active?.id === c.id && 'border-primary/60 bg-primary/20')} />
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      {c.avatar ? <img
-                        src={c.avatar}
-                        alt=""
-                        className={cn(
-                          'relative h-12 w-12 rounded-full border-2 object-cover shadow-lg transition-transform group-hover:scale-105 motion-reduce:transform-none sm:h-14 sm:w-14',
-                          active?.id === c.id ? 'border-primary' : 'border-primary/50'
-                        )}
-                      /> : <span className="relative flex h-12 w-12 items-center justify-center rounded-full border-2 border-primary/50 bg-card font-serif text-xl text-primary sm:h-14 sm:w-14">{c.name.slice(0, 1)}</span>}
-                    </span>
-                    <span className="absolute left-1/2 top-full mt-1.5 block -translate-x-1/2 whitespace-nowrap rounded bg-background/90 px-2 py-0.5 text-xs font-medium text-foreground backdrop-blur">{c.name}</span>
-                  </button>
-                )
-              })}
-
-              {editor && <span role="img" aria-label="已选位置" className="pointer-events-none absolute z-30 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center text-primary" style={{ left: `${editor.point.x}%`, top: `${editor.point.y}%` }}><MapPin className="size-8 fill-background" /><span className="rounded bg-background/90 px-2 py-1 text-xs">已选位置</span></span>}
-
-              {!loading && !loadError && litIds.size === 0 && (
-                <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">该时代暂无收录人物</p>
-              )}
-            </MusicMapViewport>
+          <div role="region" aria-label={map === 'china' ? '中国音乐史地图' : '西方音乐史地图'} className="min-w-0 lg:h-full">
+            {placement ? <MusicMapViewport key={`placement-${map}`} src={map === 'china' ? CHINA_MAP_SRC : '/maps/europe.png'} title={map === 'china' ? '中国标准地图' : '欧洲选点地图'} era={currentEra?.label} selectingPoint onSelectPoint={point => { setEditor({ ...placement, point }); setPlacement(null) }} imageSize={map === 'china' ? CHINA_MAP_SIZE : undefined} attribution={map === 'china' ? <>
+              <a href="https://www.mnr.gov.cn/sj/sjfw/ch/" target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">自然资源部标准地图</a>
+              <span className="rounded-sm border border-border px-1.5 py-0.5 tabular-nums">原图审图号 GS(2023)2767号</span>
+              <a href={CHINA_MAP_SRC} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline sm:ml-auto">查看标准原图<ExternalLink className="size-3" /></a>
+            </> : undefined}>{null}</MusicMapViewport> : <MusicWorldViewport mapKind={map} era={currentEra?.label} people={composers.filter(person => litIds.has(person.id))} selectedId={activeId} onSelect={selectMusician} />}
           </div>
           </ResizablePanel>
 
@@ -246,6 +200,7 @@ export default function MusicMapPage() {
                     <h2 className="break-words font-serif text-xl font-semibold text-foreground">{active.name}</h2>
                     <p className="mt-1 text-xs text-muted-foreground">{active.years}</p>
                     <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{active.region}</p>
+                    <p className="mt-1 inline-flex items-center gap-1 break-words text-xs leading-relaxed text-primary"><MapPin className="size-3 shrink-0" />{active.locationKind === 'birthplace' ? '出生地' : active.locationKind === 'associated' ? '传说关联地' : '教师选定地点'}：{active.locationLabel ?? active.region}</p>
                   </div>
                 </div>
 
@@ -300,7 +255,7 @@ export default function MusicMapPage() {
         <div className="border-t border-border bg-muted/15 px-5 py-4 xl:px-6">
           <div className="flex items-center gap-2 text-primary"><BookOpen className="h-4 w-4" /><h2 className="text-sm font-medium">{currentEra?.label}{map === 'europe' ? ' · 同期中国音乐' : ' · 音乐人物'}</h2></div>
           {map === 'europe' ? <><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{currentEra?.chinaContext}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{currentEra?.sources?.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:underline">{source.title}<ExternalLink className="h-3 w-3 shrink-0" /></a>)}</div></> : <>
-            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">现代地理底图。时间线按时期筛选人物，标记表示人物相关地点。</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">世界示意图按时间线筛选人物；可考人物优先标注出生地，传说人物与教师自建人物会明确标注地点性质。中国行政边界以标准地图完整图幅为准。</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {composers.filter(c => litIds.has(c.id)).map(c => <Button key={c.id} type="button" variant="outline" size="sm" disabled={!!placement} aria-pressed={active?.id === c.id} onClick={() => selectMusician(c.id)}>
                 {c.name}{c.map_revision !== CHINA_MAP_REVISION && <span className="text-xs text-muted-foreground">待重新定位</span>}

@@ -2,8 +2,8 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useLayoutEffect, useState } from 'react'
-import { BarChart3, BookOpen, ClipboardList, FileMusic, House, LogOut, Map, MessagesSquare, Music2, UserRound } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { BarChart3, BookOpen, ClipboardList, FileMusic, House, LogOut, Map, MessagesSquare, Compass, Music2, UserRound } from 'lucide-react'
 import { useUser } from '@/lib/user-context'
 import { UserProfile } from '@/components/auth/user-profile'
 import { cn } from '@/lib/utils'
@@ -27,6 +27,26 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
   const modulePath = `/${pathname.split('/')[1]}`
   const background = navigation.some(item => item.href !== '/' && item.href === modulePath) ? `/backgrounds/piano${modulePath}.png` : null
   const backgroundState = background ? backgrounds[background] : 'ready'
+  const [menuOpen, setMenuOpen] = useState(true)
+  const dock = useRef<HTMLDivElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const drag = useRef<{ id: number; x: number; y: number; centerX: number; centerY: number; moved: boolean } | null>(null)
+  function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    if (!event.isPrimary || event.button !== 0 || !dock.current) return
+    const box = dock.current.getBoundingClientRect()
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX: box.left + box.width / 2, centerY: box.top + box.height / 2, moved: false }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function moveDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = drag.current
+    if (!start || start.id !== event.pointerId || !dock.current) return
+    const dx = event.clientX - start.x
+    const dy = event.clientY - start.y
+    if (!start.moved && Math.hypot(dx, dy) < 6) return
+    start.moved = true
+    dock.current.style.setProperty('--orbit-x', `${start.centerX + dx}px`)
+    dock.current.style.setProperty('--orbit-y', `${start.centerY + dy}px`)
+  }
   const isMap = pathname === '/map'
   useEffect(() => {
     if (!background || backgroundState) return
@@ -54,18 +74,26 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
     else router.push(`/?login=1&next=${encodeURIComponent(pathname + window.location.search)}`)
   }
   return <div className={cn('concert-student', isMap && 'concert-student-map')}>
-    <aside className="concert-sidebar">
-      <Link href="/" aria-label="知音首页" className="concert-brand"><span className="concert-brand-mark"><Music2 className="size-5" /></span><span><strong>知音</strong><small>MUSIC COMPANION</small></span></Link>
-      <nav aria-label="课堂导航" className="concert-navigation">{navigation.map(item => {
+    <div ref={dock} className="concert-orbit" data-open={menuOpen} onKeyDown={event => {
+      if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
+    }}>
+      <button type="button" ref={menuButton} className="concert-orbit-toggle" aria-label="课堂导航菜单" aria-controls="classroom-navigation" aria-expanded={menuOpen} title="点击展开或收起，按住拖动导航"
+        onPointerDown={startDrag} onPointerMove={moveDrag}
+        onPointerUp={event => { if (drag.current?.id === event.pointerId && !drag.current.moved) setMenuOpen(open => !open) }}
+        onLostPointerCapture={event => { if (drag.current?.id === event.pointerId) drag.current = null }}
+        onClick={event => { if (event.detail === 0) setMenuOpen(open => !open) }}>
+        <Compass aria-hidden="true" /><span>{menuOpen ? '课堂导航' : '导航'}</span>
+      </button>
+      <nav id="classroom-navigation" aria-label="课堂导航" hidden={!menuOpen} className="concert-orbit-links">{navigation.map((item, index) => {
         const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
-        return <Link key={item.href} href={item.href} aria-current={active ? 'page' : undefined} className={cn('concert-nav-link', active && 'is-active')} onClick={event => { if (onNavigate && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) { event.preventDefault(); onNavigate(item.href) } }}><item.icon className="size-[18px] shrink-0" /><span>{item.label}</span></Link>
+        const angle = 2 * Math.PI * index / navigation.length
+        const position = { left: (50 + 34 * Math.sin(angle)).toFixed(3) + '%', top: (47 - 34 * Math.cos(angle)).toFixed(3) + '%' }
+        return <Link key={item.href} href={item.href} style={position} aria-current={active ? 'page' : undefined} onClick={event => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          if (onNavigate) { event.preventDefault(); onNavigate(item.href) }
+        }}><span className="concert-orbit-icon"><item.icon aria-hidden="true" /></span><span className="concert-orbit-label">{item.label}</span></Link>
       })}</nav>
-      <div className="concert-sidebar-account">
-        <div className="concert-account-summary"><p className="truncate text-sm font-medium">{user?.display_name ?? '欢迎来到知音'}</p><p className="mt-1 text-xs text-muted-foreground">{user ? user.role === 'teacher' ? '教师' : '学生' : '访客浏览'}</p></div>
-        {user ? <><UserProfile user={user}><button aria-label="我的资料" className="concert-account-action"><UserRound className="size-4" /><span>我的资料</span></button></UserProfile><button aria-label="退出登录" className="concert-account-action" onClick={() => void leave()}><LogOut className="size-4" /><span>退出登录</span></button></> : <button aria-label="登录课堂" className="concert-account-action" onClick={login}><UserRound className="size-4" /><span>登录课堂</span></button>}
-        {error && <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>}
-      </div>
-    </aside>
+    </div>
     <header className="concert-mobile-header"><Link href="/" className="flex items-center gap-2 font-serif text-lg"><Music2 className="size-5 text-primary" />知音</Link><div className="flex items-center gap-1">{user ? <><UserProfile user={user}><button aria-label="我的资料" className="grid size-11 place-items-center text-muted-foreground"><UserRound className="size-5" /></button></UserProfile><button aria-label="退出登录" onClick={() => void leave()} className="grid size-11 place-items-center text-muted-foreground"><LogOut className="size-5" /></button></> : <button onClick={login} className="min-h-11 text-sm text-primary">登录课堂</button>}</div>{error && <p role="alert" className="basis-full text-xs text-destructive">{error}</p>}</header>
     <main className="concert-main" data-module={pathname.split('/')[1]} data-background={backgroundState} aria-busy={!backgroundState}><div className="concert-content">{backgroundState ? children : <div role="status" className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">正在准备页面…</div>}</div></main>
   </div>

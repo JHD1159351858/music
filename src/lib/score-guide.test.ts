@@ -102,7 +102,7 @@ test('new analysis publishes course fields with the source each field came from'
   const teacher = 't0000000-0000-0000-0000-000000000001'
   const { error } = await client.from('course_knowledge').insert([
     { title: '教学版曲目档案', keywords: ['练习曲甲'], content: '创作年代：1991 年', teacher_id: teacher, source_url: 'https://example.org/year' },
-    { title: '练习曲甲', keywords: ['练习曲甲'], content: '曲目背景材料', teacher_id: teacher, source_url: 'https://example.org/work' },
+    { title: '练习曲甲', keywords: ['练习曲甲'], content: '曲目背景材料\n时代背景：为校园合奏创作；情感表达：平静的期待', teacher_id: teacher, source_url: 'https://example.org/work' },
     { title: '作曲家生平导读', keywords: ['测试作曲家'], content: '作曲家背景课程材料', teacher_id: teacher, source_url: 'https://example.org/composer' },
   ])
   assert.equal(error, null)
@@ -118,6 +118,8 @@ test('new analysis publishes course fields with the source each field came from'
   assert.equal(parsed.scoreGuide?.fields.workBackground?.source.url, 'https://example.org/work')
   assert.equal(parsed.scoreGuide?.fields.creationYear?.source.url, 'https://example.org/year')
   assert.equal(parsed.scoreGuide?.fields.creationYear?.text, '1991 年')
+  assert.equal(parsed.scoreGuide?.interpretation?.emotion, '平静的期待')
+  assert.match(parsed.scoreGuide?.historicalReading?.text ?? '', /为校园合奏创作[\s\S]*平静的期待/)
   assert.equal(parsed.scoreGuide?.fields.composerBackground?.source.url, 'https://example.org/composer')
 })
 

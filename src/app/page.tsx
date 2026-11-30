@@ -11,7 +11,9 @@ import { ChatPanel } from '@/components/chat-panel'
 import { openCourseAssistant } from '@/components/course-assistant'
 import { LoginDialog } from '@/components/auth/login-dialog'
 import { UserProfile } from '@/components/auth/user-profile'
+import { DailyMusic } from '@/components/home/daily-music'
 import { JourneyAtmosphere } from '@/components/home/journey-atmosphere'
+import { PracticeLoop } from '@/components/home/practice-loop'
 
 interface PortalEntry {
   label: string
@@ -26,13 +28,13 @@ const HOME_SCENE = '/home/music-journey-motion-v2.webp'
 const MODULE_ARTWORK = '/home/music-journey-clean.webp'
 
 const ENTRIES: PortalEntry[] = [
+  { label: '曲库选谱', detail: '挑选本次练习的曲目', href: '/practice', icon: BookOpen, box: [9.1, 45.9, 11.1, 24.3], artwork: [9.7, 46.1, 9.5, 16.9] },
+  { label: '练习任务', detail: '领取任务 · 在线练习', href: '/tasks', icon: Timer, box: [25.1, 59.5, 11.8, 24.3], artwork: [26.4, 59.8, 9.5, 16.9] },
+  { label: '练习档案', detail: '录音回溯 · 数据归集', href: '/practice?tab=history', icon: FolderArchive, box: [63.7, 59.5, 11.8, 24.3], artwork: [64.5, 59.9, 9.5, 16.9] },
+  { label: '评阅与反馈', detail: '查看评语 · 回到曲目', href: '/tasks', icon: ClipboardCheck, box: [80.8, 45.9, 11.2, 24.3], artwork: [81.1, 46.1, 9.5, 16.9] },
+  { label: '乐谱解析区', detail: '调性和声 · 结构分析', href: '/analysis', icon: BookOpen, box: [22.7, 31, 17.6, 10.7], artwork: [22.5, 31, 5.8, 10.8] },
   { label: '音乐史地图区', detail: '走进作曲家的音乐世界', href: '/map', icon: Map, box: [44.1, 16.2, 18.2, 10.5], artwork: [44.3, 16.3, 5.7, 10.5] },
   { label: '练琴社区', detail: '师生互动 · 互助答疑', href: '/community', icon: MessagesSquare, box: [68.8, 22.4, 18.5, 10.5], artwork: [68.8, 22.4, 5.7, 10.5] },
-  { label: '曲谱库', detail: '课程专属曲库', href: '/practice', icon: BookOpen, box: [9.1, 45.9, 11.1, 24.3], artwork: [9.7, 46.1, 9.5, 16.9] },
-  { label: '练习任务引擎', detail: '教师任务 · 在线练习', href: '/tasks', icon: Timer, box: [25.1, 59.5, 11.8, 24.3], artwork: [26.4, 59.8, 9.5, 16.9] },
-  { label: '练习档案', detail: '录音回溯 · 数据归集', href: '/practice?tab=history', icon: FolderArchive, box: [63.7, 59.5, 11.8, 24.3], artwork: [64.5, 59.9, 9.5, 16.9] },
-  { label: '测评评阅', detail: '任务提交 · 教师反馈', href: '/tasks', icon: ClipboardCheck, box: [80.8, 45.9, 11.2, 24.3], artwork: [81.1, 46.1, 9.5, 16.9] },
-  { label: '乐谱解析区', detail: '调性和声 · 结构分析', href: '/analysis', icon: BookOpen, box: [22.7, 31, 17.6, 10.7], artwork: [22.5, 31, 5.8, 10.8] },
 ]
 
 function hotspotStyle([left, top, width, height]: PortalEntry['box']): CSSProperties {
@@ -159,7 +161,7 @@ export default function LandingPage() {
         <JourneyAtmosphere />
         <nav aria-label="知音主页面功能入口" className="journey-hotspots">
           {ENTRIES.map((entry, index) => (
-            <button key={entry.label} className={`journey-hotspot journey-module${index < 2 || entry.href === '/analysis' ? ' journey-module-wide' : ''}`} style={{ ...hotspotStyle(entry.box), '--float-delay': `${-index * 1.2}s` } as CSSProperties} aria-label={entry.label} title={`${entry.label} · ${entry.detail}`} onClick={() => navigate(entry.href)}>
+            <button key={entry.label} className={`journey-hotspot journey-module${entry.box[2] > 15 ? ' journey-module-wide' : ''}`} style={{ ...hotspotStyle(entry.box), '--float-delay': `${-index * 1.2}s` } as CSSProperties} aria-label={entry.label} title={`${entry.label} · ${entry.detail}`} onClick={() => navigate(entry.href)}>
               <span className="journey-module-visual">
                 <span className="journey-medallion" aria-hidden="true">
                   <svg viewBox={entry.artwork.map((value, axis) => value * (axis % 2 === 0 ? 38.4 : 21.6)).join(' ')}><image href={MODULE_ARTWORK} width={3840} height={2160} /></svg>
@@ -176,6 +178,7 @@ export default function LandingPage() {
           <button className="journey-hotspot journey-start" style={hotspotStyle([40.5, 89, 19.1, 8])} aria-label="开始弹奏吧！" onClick={() => navigate('/practice?tab=queue')}><span>开始弹奏吧！</span></button>
         </nav>
       </div>
+      <DailyMusic />
       <nav className="journey-entry" aria-label="学生与教师入口">
         <Button variant="outline" onClick={() => enterRole('student')} disabled={loading}><BookOpen className="size-4" />学生入口</Button>
         <Button variant="outline" onClick={() => enterRole('teacher')} disabled={loading}><GraduationCap className="size-4" />教师入口</Button>
@@ -190,6 +193,7 @@ export default function LandingPage() {
         </div>
         {error && !identityOpen && <p role="alert" className="text-sm text-destructive">{error}</p>}
       </div>
+      <PracticeLoop user={user} loading={loading} onNavigate={navigate} />
       <section className="journey-mobile-menu" aria-label="功能快捷入口">
         <div className="mb-5"><h2 className="font-serif text-2xl text-primary">开启你的音乐之旅</h2><p className="mt-2 text-sm text-muted-foreground">每一次练习，都让音乐更近一步。</p></div>
         <div className="journey-quick-links grid grid-cols-2 gap-3">

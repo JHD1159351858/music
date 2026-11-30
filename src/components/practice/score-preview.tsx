@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ScorePageNavigation } from '@/components/practice/score-page-navigation'
 import { ScoreViewport } from '@/components/practice/score-viewport'
+import { ScoreDownloadButton } from '@/components/practice/score-download-button'
 import { INITIAL_SCORE_VIEW, MAX_SCORE_ZOOM, MIN_SCORE_ZOOM, zoomScoreAt } from '@/components/practice/score-viewport-math'
 
 export function ScorePreview({ score, onClose }: { score: Score; onClose: () => void }) {
@@ -59,7 +60,11 @@ export function ScorePreview({ score, onClose }: { score: Score; onClose: () => 
         <div aria-label="琴谱显示区域" className="min-h-0 flex-1 overflow-hidden rounded-lg border border-border bg-muted/20">
           {pdf ? <iframe src={`${page.image_url.split('#')[0]}#${view.zoom === 1 ? 'view=Fit&zoom=page-fit' : `zoom=${Math.round(view.zoom * 100)}`}`} title={`${score.title}完整 PDF 琴谱`} className="h-full w-full border-0" /> : <ScoreViewport key={`${score.id}-${pageIndex}`} src={page.image_url} title={`${score.title}${pages.length > 1 ? `第 ${pageIndex + 1} 页` : ''}`} view={view} onChange={setView} />}
         </div>
-        <a href={page.image_url} target="_blank" rel="noreferrer" className="shrink-0 text-sm text-primary underline underline-offset-4">在新窗口打开{pages.length > 1 ? '当前页琴谱' : '完整琴谱'}</a>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <ScoreDownloadButton score={score} />
+          {!pdf && <ScoreDownloadButton score={score} pageIndex={pageIndex} />}
+          <a href={page.image_url} target="_blank" rel="noreferrer" className="text-sm text-primary underline underline-offset-4">在新窗口打开{pages.length > 1 ? '当前页琴谱' : '完整琴谱'}</a>
+        </div>
       </> : <p className="py-16 text-center text-muted-foreground">此曲目尚无谱面文件，可通过编辑琴谱补充。</p>}
     </DialogContent>
   </Dialog>

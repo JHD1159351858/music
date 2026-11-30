@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Image from 'next/image'
 import { BookOpen, ExternalLink, Pause, Play, X } from 'lucide-react'
+import { usePracticeReminder } from '@/components/home/use-practice-reminder'
 import { useUser } from '@/lib/user-context'
 import type { CourseKnowledge } from '@/lib/course-knowledge'
 import { ChatPanel } from '@/components/chat-panel'
@@ -47,8 +48,9 @@ function CourseMaterials() {
   </div>
 }
 
-function StudentAssistant() {
+function StudentAssistant({ userId }: { userId: string }) {
   const pathname = usePathname()
+  usePracticeReminder(userId, pathname)
   const inPractice = pathname.startsWith('/practice/session/')
   const [open, setOpen] = useState(false)
   const [visited, setVisited] = useState(false)
@@ -116,5 +118,5 @@ function StudentAssistant() {
 
 export function CourseAssistant() {
   const { user } = useUser()
-  return user?.role === 'student' ? <StudentAssistant key={user.id} /> : null
+  return user?.role === 'student' ? <StudentAssistant key={user.id} userId={user.id} /> : null
 }

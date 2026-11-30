@@ -14,12 +14,13 @@ interface Props {
   onSelectPoint?: (point: MapPoint) => void
   imageSize?: MapSize
   attribution?: ReactNode
+  landMask?: boolean
   darkDisplay?: boolean
   renderOverlay?: (fitted: MapSize, zoom: number) => ReactNode
 }
 type Gesture = { view: MapView; point: MapPoint; distance: number }
 
-export function MusicMapViewport({ src, title, era, children, selectingPoint = false, onSelectPoint, imageSize = { width: 1024, height: 512 }, attribution, darkDisplay = false, renderOverlay }: Props) {
+export function MusicMapViewport({ src, title, era, children, selectingPoint = false, onSelectPoint, imageSize = { width: 1024, height: 512 }, attribution, landMask = false, darkDisplay = false, renderOverlay }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const [view, setView] = useState(INITIAL_MAP_VIEW)
@@ -130,8 +131,9 @@ export function MusicMapViewport({ src, title, era, children, selectingPoint = f
     }}>
       <div className={`absolute ${darkDisplay ? 'isolate' : ''}`} style={{ width: fitted.width, height: fitted.height, left: `calc(50% + ${view.x}px)`, top: `calc(50% + ${view.y}px)`, transform: `translate(-50%, -50%) scale(${view.zoom})` }}>
         {attribution && fitted.width > 0 && <span aria-hidden="true" className={`pointer-events-none absolute -inset-2 rounded-lg border border-primary/25 shadow-xl shadow-background/60 ${darkDisplay ? 'bg-background' : 'bg-card'}`} />}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={src} alt={title} width={imageSize.width} height={imageSize.height} draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full max-w-none ${darkDisplay ? 'mix-blend-screen [filter:invert(1)_hue-rotate(180deg)_brightness(1.55)_sepia(.22)]' : attribution ? '' : 'opacity-80'}`} />
+        {landMask ? <div role="img" aria-label={title} className="pointer-events-none absolute inset-0 bg-primary/40" style={{ mask: 'url(' + src + ') center / 100% 100% no-repeat' }} /> : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={src} alt={title} width={imageSize.width} height={imageSize.height} draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full max-w-none ${darkDisplay ? 'mix-blend-screen [filter:invert(1)_hue-rotate(180deg)_brightness(1.55)_sepia(.22)]' : attribution ? '' : 'opacity-80'}`} />)}
         {fitted.width > 0 && renderOverlay?.(fitted, view.zoom)}
         {children}
       </div>

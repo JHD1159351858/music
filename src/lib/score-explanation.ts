@@ -10,3 +10,4 @@ export const explanationResourcesSchema = z.array(z.object({
 })).max(12)
 
 export type ExplanationResource = z.infer<typeof explanationResourcesSchema>[number]
+export const explanationHighlightsSchema = z.array(z.string().min(1).max(220)).min(1).max(2)

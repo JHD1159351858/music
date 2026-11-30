@@ -6,6 +6,11 @@ import { refreshPracticeFiles } from '@/lib/teaching-files'
 export async function GET(request: Request) {
   return apiRoute(async () => {
     const { user, supabase } = await actor(request)
+    if (new URL(request.url).searchParams.get('latest_date') === '1') {
+      const { data, error } = await supabase.from('practice_records').select('practice_date').eq('user_id', user.id).order('started_at', { ascending: false }).limit(1)
+      dbCheck(error)
+      return NextResponse.json({ practice_date: data?.[0]?.practice_date ?? null })
+    }
     let query = supabase.from('practice_records').select('*,profiles(nickname)')
     if (user.role === 'student') query = query.eq('user_id', user.id)
     const student = new URL(request.url).searchParams.get('student_id')

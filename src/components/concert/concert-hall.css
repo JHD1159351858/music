@@ -159,3 +159,62 @@
   .concert-nav-link, .concert-home-entry, .repertoire-card, .repertoire-card-cover img { transition: none; }
   .repertoire-card-cover:hover img { transform: none; }
 }
+
+/* Start opposite the assistant and keep the whole menu inside the viewport when moved. */
+.concert-student { --concert-sidebar-width: 0rem; }
+.concert-student .concert-mobile-header { display: flex; align-items: center; justify-content: space-between; padding: .25rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--card); }
+.concert-orbit {
+  --orbit-pad-x: max(.75rem, env(safe-area-inset-left), env(safe-area-inset-right));
+  --orbit-pad-y: max(.75rem, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --orbit-size: min(25rem, calc(100vw - 2 * var(--orbit-pad-x)), calc(100dvh - 2 * var(--orbit-pad-y)));
+  --dock-size: 3.65rem;
+  --orbit-icon-size: clamp(2.75rem, 13vw, 3.4rem);
+  position: fixed;
+  z-index: 45;
+  left: clamp(calc(var(--orbit-pad-x) + var(--dock-size) / 2), var(--orbit-x, calc(var(--orbit-pad-x) + var(--orbit-size) / 2)), calc(100% - var(--orbit-pad-x) - var(--dock-size) / 2));
+  top: clamp(calc(var(--orbit-pad-y) + var(--dock-size) / 2), var(--orbit-y, calc(100dvh - var(--orbit-pad-y) - var(--orbit-size) / 2)), calc(100dvh - var(--orbit-pad-y) - var(--dock-size) / 2));
+  width: var(--dock-size);
+  height: var(--dock-size);
+  translate: -50% -50%;
+  pointer-events: none;
+}
+.concert-orbit[data-open='true'] { --dock-size: var(--orbit-size); z-index: 51; }
+.concert-orbit-toggle, .concert-orbit-links a { pointer-events: auto; }
+.concert-orbit-toggle, .concert-orbit-icon {
+  display: grid; place-content: center; justify-items: center;
+  border: 1px solid var(--border); border-radius: 50%;
+  background: radial-gradient(circle at 36% 25%, var(--card) 24%, var(--secondary) 75%, var(--accent));
+  color: var(--sidebar-accent-foreground); box-shadow: var(--shadow-md);
+}
+.concert-orbit-toggle { position: absolute; z-index: 2; inset: 0; gap: .15rem; line-height: 1.15; font-size: .72rem; font-weight: 600; cursor: grab; touch-action: none; user-select: none; }
+.concert-orbit-toggle:active { cursor: grabbing; }
+.concert-orbit-toggle svg { width: 1.25rem; height: 1.25rem; color: var(--primary); }
+.concert-orbit[data-open='true'] .concert-orbit-toggle {
+  inset: 47% auto auto 50%; transform: translate(-50%, -50%); width: 25%; aspect-ratio: 1;
+  gap: .4rem; font-size: .9rem; outline: 1px dashed var(--chart-1); outline-offset: 5px;
+}
+.concert-orbit[data-open='true'] .concert-orbit-toggle svg { width: 1.5rem; height: 1.5rem; }
+.concert-orbit-links:not([hidden]) { position: absolute; inset: 0; }
+.concert-orbit-links::before {
+  content: ''; position: absolute; inset: 13% 16% 19%; border-radius: 50%;
+  border: 1px solid color-mix(in oklch, var(--chart-1) 55%, transparent); pointer-events: none;
+}
+.concert-orbit-links a {
+  position: absolute; width: max-content; display: flex; flex-direction: column; align-items: center; gap: .2rem;
+  transform: translate(-50%, calc(var(--orbit-icon-size) * -.5)); border-radius: .8rem;
+}
+.concert-orbit-icon { width: var(--orbit-icon-size); height: var(--orbit-icon-size); }
+.concert-orbit-icon svg { width: 1.25rem; height: 1.25rem; stroke-width: 1.6; }
+.concert-orbit-label {
+  padding: .18rem .5rem; border-radius: 2rem; background: var(--card); color: var(--card-foreground);
+  font-size: clamp(.67rem, 2.8vw, .76rem); line-height: 1.2; white-space: nowrap; box-shadow: var(--shadow-sm);
+}
+.concert-orbit-links a:is([aria-current], :hover, :focus-visible) .concert-orbit-icon { background: var(--primary); color: var(--primary-foreground); border-color: var(--chart-1); }
+.concert-orbit-links a[aria-current] .concert-orbit-label { font-weight: 700; }
+.concert-orbit :is(a,button):focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .concert-orbit-links:not([hidden]) { animation: concert-orbit-unfold .18s ease-out; transform-origin: 50% 47%; }
+  .concert-orbit-icon { transition: scale .15s ease-out; }
+  .concert-orbit-links a:hover .concert-orbit-icon { scale: 1.08; }
+  @keyframes concert-orbit-unfold { from { opacity: 0; transform: scale(.86); } }
+}

@@ -22,6 +22,8 @@ const nextConfig: NextConfig = {
 
   // Next.js 16 构建默认使用 Turbopack，不再保留自定义 webpack 配置（存在时构建会直接中止）
   experimental: {
+    // One 100 MiB score file plus the surrounding multipart form fields.
+    proxyClientMaxBodySize: 101 * 1024 * 1024,
     // 构建 worker 数对齐容器 CPU 配额（build.sh 注入 NEXT_BUILD_CPUS）。
     cpus: process.env.NEXT_BUILD_CPUS
       ? Number(process.env.NEXT_BUILD_CPUS)
