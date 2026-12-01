@@ -123,7 +123,7 @@ export function WesternCountriesMap({ era, people, selectedId, onSelect, selecti
     </div>}
     renderBase={(fitted, zoom) => {
       const labels = placeCountryLabels(map.countries, portraits, fitted, zoom, countryId, selectedId)
-      return <div className={styles.westernMap}>
+      return <div className={styles.countryMap}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.countryShapes} aria-label="西方国家边界">
           {paths.map(({ country, path }, index) => <path key={country.id} d={path} fillRule="evenodd" vectorEffect="non-scaling-stroke"
             data-map-country={country.id} data-color={country.color ?? index % 6} data-context={country.context} data-selected={countryId === country.id}

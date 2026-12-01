@@ -34,13 +34,13 @@ test('China eras all contain a profile and Europe eras include sourced Chinese c
   }
 })
 
-test('representative locations fall in their regions on the complete map images', () => {
-  // China bounds refer to the complete GS(2023)2767 sheet. Europe uses its own illustration.
+test('representative locations fall in their regions on the map', () => {
+  // China uses the Natural Earth frame (70°–139°E, 16°–55°N).
   const regions = [
-    { id: 'boji', label: '武汉／湖北', bounds: [60, 63, 62, 66] },
-    { id: 'liutianhua', label: '江阴出生地', bounds: [70, 71, 59, 60] },
-    { id: 'xianxinghai', label: '澳门出生地', bounds: [60, 61, 87, 88] },
-    { id: 'nieer', label: '昆明／云南', bounds: [43, 48, 76, 82] },
+    { id: 'boji', label: '武汉／湖北', bounds: [64, 65, 62, 63] },
+    { id: 'liutianhua', label: '江阴出生地', bounds: [72, 73, 59, 60] },
+    { id: 'xianxinghai', label: '澳门出生地', bounds: [63, 64, 84, 85] },
+    { id: 'nieer', label: '昆明／云南', bounds: [47, 48, 77, 78] },
     { id: 'bach', label: '德国', bounds: [40, 48, 52, 65] },
     { id: 'mozart', label: '奥地利', bounds: [41, 50, 66, 73] },
     { id: 'beethoven', label: '波恩／德国', bounds: [37, 43, 56, 65] },

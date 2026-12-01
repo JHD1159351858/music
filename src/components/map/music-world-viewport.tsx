@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { chinaMapPoint } from '@/lib/china-map'
 import { CHINA_MAP_REVISION, type MapKind, type MapMusician } from '@/lib/map-musician-types'
+import chinaMap from '../../../public/maps/china-countries.json'
 import { MusicMapViewport } from './music-map-viewport'
 import { MapPortraits } from './map-portraits'
 import { WesternCountriesMap } from './western-countries-map'
@@ -19,13 +20,12 @@ interface Props {
   onSelectPoint?: (point: MapPoint) => void
 }
 
-const standardChina = '/maps/china-standard-gs2023-2767.png'
 const provinceAccents = [
-  { label: '新疆', x: 23, y: 34, note: '♫' },
-  { label: '四川', x: 44, y: 64, note: '♪' },
-  { label: '云南', x: 41, y: 82, note: '♩' },
-  { label: '陕西', x: 55, y: 54, note: '♬' },
-  { label: '广西', x: 54, y: 83, note: '♫' },
+  { label: '新疆', ...chinaMapPoint(85, 40.5), note: '♫' },
+  { label: '四川', ...chinaMapPoint(102.5, 30.3), note: '♪' },
+  { label: '云南', ...chinaMapPoint(100.5, 25), note: '♩' },
+  { label: '陕西', ...chinaMapPoint(108.6, 35.8), note: '♬' },
+  { label: '广西', ...chinaMapPoint(108.5, 23.6), note: '♫' },
 ]
 
 export function MusicWorldViewport({ mapKind, era, people, selectedId, onSelect, selectingPoint, onSelectPoint }: Props) {
@@ -47,16 +47,20 @@ export function MusicWorldViewport({ mapKind, era, people, selectedId, onSelect,
   }, [mapKind])
 
   return <div className="relative h-full min-w-0" aria-label="世界音乐地图">
-    {china ? <MusicMapViewport key={mapKind} src={standardChina}
-      title="中国标准地图" era={era}
-      imageSize={{ width: 1256, height: 885 }}
+    {china ? <MusicMapViewport key={mapKind} title="中国音乐地图" era={era} imageSize={chinaMap}
+      selectingPoint={selectingPoint} onSelectPoint={onSelectPoint}
       attribution={<>
-        <a href="https://www.mnr.gov.cn/sj/sjfw/ch/" target="_blank" rel="noreferrer" className="text-primary underline-offset-4 hover:underline">自然资源部标准地图</a>
-        <span>审图号 GS(2023)2767号</span>
-        <a href={standardChina} target="_blank" rel="noreferrer" className="ml-auto inline-flex items-center gap-1 text-primary hover:underline">查看完整原图<ExternalLink className="size-3" /></a>
+        <span>{selectingPoint ? '点选地图保存音乐家位置' : '现代省级区划'}</span>
+        <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/" target="_blank" rel="noreferrer" className="ml-auto text-primary hover:underline">地图数据 · Natural Earth 1:50m</a>
       </>}
-      renderOverlay={(fitted, zoom) => <MapPortraits people={portraits} fitted={fitted} zoom={zoom} selectedId={selectedId} disabled={false} onSelect={onSelect} />}>
-      {provinceAccents.map(province => <span key={province.label} aria-hidden="true" className={styles.province} style={{ left: province.x + '%', top: province.y + '%' }}>
+      renderBase={() => <div className={styles.countryMap}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={`${styles.countryShapes} ${styles.chinaShapes}`} role="img" aria-label="中国地图边界">
+          {chinaMap.paths.map(({ id, path, context }) => <path key={id} d={path} fillRule="evenodd" vectorEffect="non-scaling-stroke" data-context={context} />)}
+          <path d={chinaMap.provinceBoundaries} className={styles.provinceBoundaries} vectorEffect="non-scaling-stroke" />
+        </svg>
+      </div>}
+      renderOverlay={(fitted, zoom) => !selectingPoint && <MapPortraits people={portraits} fitted={fitted} zoom={zoom} selectedId={selectedId} disabled={false} onSelect={onSelect} />}>
+      {!selectingPoint && provinceAccents.map(province => <span key={province.label} aria-hidden="true" className={styles.province} style={{ left: province.x + '%', top: province.y + '%' }}>
         <b>{province.note}</b>{province.label}
       </span>)}
     </MusicMapViewport> : <WesternCountriesMap key="western" era={era} people={people} selectedId={selectedId} onSelect={onSelect} selectingPoint={selectingPoint} onSelectPoint={onSelectPoint} />}

@@ -19,7 +19,7 @@ export async function POST(request: Request) {
     teacher(user)
     const body = mapMusicianSchema.parse(raw)
     if (body.map_kind === 'china' && body.map_revision !== CHINA_MAP_REVISION) {
-      throw new ApiError('请在当前标准地图上选择点位')
+      throw new ApiError('请在当前中国地图上选择点位')
     }
     await validateMapAvatar(supabase, user, body.avatar_file_id, body.avatar_receipt)
     const avatar = body.avatar_file_id ? (await getTeachingFileUrl(body.avatar_file_id)).url : ''

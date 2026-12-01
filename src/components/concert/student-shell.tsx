@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { BarChart3, BookOpen, ClipboardList, FileMusic, House, LogOut, Map, MessagesSquare, Compass, Music2, UserRound } from 'lucide-react'
 import { useUser } from '@/lib/user-context'
 import { UserProfile } from '@/components/auth/user-profile'
@@ -27,13 +27,14 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
   const modulePath = `/${pathname.split('/')[1]}`
   const background = navigation.some(item => item.href !== '/' && item.href === modulePath) ? `/backgrounds/piano${modulePath}.png` : null
   const backgroundState = background ? backgrounds[background] : 'ready'
-  const [menuOpen, setMenuOpen] = useState(true)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [dockEdge, setDockEdge] = useState<'left' | 'right' | 'top' | 'bottom' | null>('left')
   const dock = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   const drag = useRef<{ id: number; x: number; y: number; centerX: number; centerY: number; moved: boolean } | null>(null)
   function startDrag(event: ReactPointerEvent<HTMLButtonElement>) {
     if (!event.isPrimary || event.button !== 0 || !dock.current) return
-    const box = dock.current.getBoundingClientRect()
+    const box = (dockEdge ? event.currentTarget : dock.current).getBoundingClientRect()
     drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, centerX: box.left + box.width / 2, centerY: box.top + box.height / 2, moved: false }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
@@ -43,9 +44,30 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
     const dx = event.clientX - start.x
     const dy = event.clientY - start.y
     if (!start.moved && Math.hypot(dx, dy) < 6) return
+    if (!start.moved && dockEdge) {
+      setDockEdge(null)
+      setMenuOpen(false)
+    }
     start.moved = true
     dock.current.style.setProperty('--orbit-x', `${start.centerX + dx}px`)
     dock.current.style.setProperty('--orbit-y', `${start.centerY + dy}px`)
+  }
+  function finishDrag(event: ReactPointerEvent<HTMLButtonElement>) {
+    const start = drag.current
+    if (!start || start.id !== event.pointerId) return
+    if (!start.moved) {
+      setMenuOpen(open => !open)
+      return
+    }
+    const edges = [
+      ['left', event.clientX], ['right', document.documentElement.clientWidth - event.clientX],
+      ['top', event.clientY], ['bottom', window.innerHeight - event.clientY],
+    ] as const
+    const [edge, distance] = edges.reduce((nearest, candidate) => candidate[1] < nearest[1] ? candidate : nearest)
+    if (distance <= 32) {
+      setDockEdge(edge)
+      setMenuOpen(false)
+    }
   }
   const isMap = pathname === '/map'
   useEffect(() => {
@@ -60,11 +82,6 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
     void image.decode().then(() => finish('ready'), () => finish('failed'))
     return () => { active = false }
   }, [background, backgroundState])
-  useLayoutEffect(() => {
-    const wasDark = document.documentElement.classList.contains('dark')
-    document.documentElement.classList.remove('dark')
-    return () => { if (wasDark) document.documentElement.classList.add('dark') }
-  }, [])
   async function leave() {
     try { await logout(); router.replace('/') }
     catch (failure: unknown) { setError(failure instanceof Error ? failure.message : '退出登录失败，请重试。') }
@@ -74,12 +91,14 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
     else router.push(`/?login=1&next=${encodeURIComponent(pathname + window.location.search)}`)
   }
   return <div className={cn('concert-student', isMap && 'concert-student-map')}>
-    <div ref={dock} className="concert-orbit" data-open={menuOpen} onKeyDown={event => {
-      if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
-    }}>
-      <button type="button" ref={menuButton} className="concert-orbit-toggle" aria-label="课堂导航菜单" aria-controls="classroom-navigation" aria-expanded={menuOpen} title="点击展开或收起，按住拖动导航"
-        onPointerDown={startDrag} onPointerMove={moveDrag}
-        onPointerUp={event => { if (drag.current?.id === event.pointerId && !drag.current.moved) setMenuOpen(open => !open) }}
+    <div ref={dock} className="concert-orbit" data-open={menuOpen} data-edge={dockEdge ?? undefined}
+      onPointerEnter={event => { if (dockEdge && event.pointerType === 'mouse' && !drag.current) setMenuOpen(true) }}
+      onPointerLeave={event => { if (dockEdge && event.pointerType === 'mouse' && !drag.current) setMenuOpen(false) }}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuButton.current?.focus() }
+      }}>
+      <button type="button" ref={menuButton} className="concert-orbit-toggle" aria-label="课堂导航菜单" aria-controls="classroom-navigation" aria-expanded={menuOpen} title={dockEdge ? '移入或点击展开，按住拖动导航' : '点击展开或收起，按住拖动导航'}
+        onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
         onLostPointerCapture={event => { if (drag.current?.id === event.pointerId) drag.current = null }}
         onClick={event => { if (event.detail === 0) setMenuOpen(open => !open) }}>
         <Compass aria-hidden="true" /><span>{menuOpen ? '课堂导航' : '导航'}</span>

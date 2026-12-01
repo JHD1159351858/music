@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
-import { usePathname } from 'next/navigation'
+import { Suspense, useEffect, useRef, useState } from 'react'
+import { usePathname, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { BookOpen, ExternalLink, Pause, Play, X } from 'lucide-react'
-import { usePracticeReminder } from '@/components/home/use-practice-reminder'
+import { usePracticeReminder, watchIdle } from '@/components/home/use-practice-reminder'
 import { useUser } from '@/lib/user-context'
 import type { CourseKnowledge } from '@/lib/course-knowledge'
 import { ChatPanel } from '@/components/chat-panel'
@@ -50,13 +50,28 @@ function CourseMaterials() {
 
 function StudentAssistant({ userId }: { userId: string }) {
   const pathname = usePathname()
-  usePracticeReminder(userId, pathname)
+  const searchParams = useSearchParams()
+  const selectingScore = pathname === '/practice' && searchParams.get('tab') !== 'history'
+  usePracticeReminder(userId, pathname, selectingScore)
   const inPractice = pathname.startsWith('/practice/session/')
   const [open, setOpen] = useState(false)
   const [visited, setVisited] = useState(false)
   const [motion, setMotion] = useState<'running' | 'paused' | 'reduced'>('running')
+  const [repertoireReminder, setRepertoireReminder] = useState<'waiting' | 'visible' | 'dismissed'>('waiting')
   const triggerRef = useRef<HTMLButtonElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!selectingScore) {
+      setRepertoireReminder('waiting')
+      return
+    }
+    if (open) {
+      if (repertoireReminder === 'visible') setRepertoireReminder('dismissed')
+      return
+    }
+    if (repertoireReminder === 'waiting') return watchIdle(90_000, () => setRepertoireReminder('visible'))
+  }, [selectingScore, open, repertoireReminder])
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -99,6 +114,10 @@ function StudentAssistant({ userId }: { userId: string }) {
 
   return <>
     <div className={`concert-assistant course-assistant-dock fixed right-4 bottom-24 z-50 md:right-6 ${inPractice ? 'md:bottom-28' : 'md:bottom-6'}`} data-practice={inPractice ? '' : undefined} data-motion={open || motion !== 'running' ? 'paused' : 'running'}>
+    {selectingScore && !open && repertoireReminder === 'visible' && <div className="absolute right-0 bottom-full mb-3 flex w-[min(17rem,calc(100vw-2rem))] items-start gap-1 rounded-xl border border-primary/40 bg-card py-2.5 pr-1.5 pl-3 text-card-foreground shadow-lg">
+      <div role="status" className="min-w-0 flex-1"><p className="text-sm font-semibold text-primary">该开始练琴啦</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">选一首曲子，点「开始练习」吧。</p></div>
+      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label="关闭练琴提醒" onClick={() => setRepertoireReminder('dismissed')}><X className="size-4" /></Button>
+    </div>}
     <Button ref={triggerRef} aria-label="打开知音课程助手" aria-expanded={open} aria-controls="course-assistant" onClick={() => { setVisited(true); setOpen(value => !value) }} className="course-assistant-trigger h-20 gap-3 rounded-full border border-primary/50 bg-card px-5 text-foreground shadow-lg hover:bg-muted md:h-24 md:px-6">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/home/journey-robot.png" alt="" className="course-assistant-robot h-16 w-14 object-contain md:h-20 md:w-16" width={64} height={80} /><span className="text-base font-semibold md:text-lg">问知音</span>
@@ -118,5 +137,5 @@ function StudentAssistant({ userId }: { userId: string }) {
 
 export function CourseAssistant() {
   const { user } = useUser()
-  return user?.role === 'student' ? <StudentAssistant key={user.id} userId={user.id} /> : null
+  return user?.role === 'student' ? <Suspense fallback={null}><StudentAssistant key={user.id} userId={user.id} /></Suspense> : null
 }

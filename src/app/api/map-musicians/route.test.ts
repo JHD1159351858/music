@@ -109,10 +109,12 @@ test('writes require the creating teacher, builtins remain readonly and partial 
   assert.equal(rows.some(row => row.id === entry.id), false)
 })
 
-test('legacy China points retain their data until the owning teacher selects a point on the standard map', async () => {
+test('legacy China points retain their data until the owning teacher selects a point on the Natural Earth map', async () => {
   const revision = CHINA_MAP_REVISION
+  const previousRevision = 'china-gs2023-2767'
+  assert.notEqual(revision, previousRevision)
   const inserted = await createLocalDatabaseClient().from('map_musicians')
-    .insert({ ...draft(), map_revision: null, teacher_id: teacher }).select('id').single()
+    .insert({ ...draft(), map_revision: previousRevision, teacher_id: teacher }).select('id').single()
   assert.equal(inserted.error, null)
   assert.ok(inserted.data && !Array.isArray(inserted.data))
   const id = inserted.data.id
@@ -121,7 +123,8 @@ test('legacy China points retain their data until the owning teacher selects a p
   const update = async (fields: Record<string, unknown>) => PATCH(await request(url, teacher, fields, 'PATCH'), context(id))
   assert.equal((await update({ map_revision: revision })).status, 400)
   const renamed = await update({ name: '保留旧底图的人物资料' })
-  assert.equal((await renamed.json() as MapMusician).map_revision, null)
+  assert.equal(renamed.status, 200)
+  assert.equal((await renamed.json() as MapMusician).map_revision, previousRevision)
   const moved = await update({ x: 72, y: 63, map_revision: revision })
   assert.equal(moved.status, 200, await moved.clone().text())
   const rows = await (await GET(await request('/api/map-musicians?map_kind=china', student))).json() as MapMusician[]

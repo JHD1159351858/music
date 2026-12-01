@@ -1,6 +1,12 @@
 // 音乐史地图数据：人物与作品信息均依据公开史实整理
-// x/y 保留原底图坐标，继续兼容教师编辑；longitude/latitude 用于统一世界视图。
-// 世界视图坐标为城市级代表点，地点性质与依据分别见 locationKind 和 sources。
+// x/y 是底图上的百分比坐标；longitude/latitude 是城市级代表点。
+// 地点性质与依据分别见 locationKind 和 sources。
+
+import { chinaMapPoint } from './china-map'
+
+function chinaLocation(longitude: number, latitude: number) {
+  return { longitude, latitude, ...chinaMapPoint(longitude, latitude) }
+}
 
 export interface Composer {
   id: string
@@ -58,8 +64,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '春秋时期',
     era: 'ancient',
     region: '湖北武汉一带（传说核心流布地）',
-    locationLabel: '武汉汉阳（传说关联地）', locationKind: 'associated', longitude: 114.266, latitude: 30.55, birthRegion: 'china',
-    x: 61.5, y: 64.0,
+    locationLabel: '武汉汉阳（传说关联地）', locationKind: 'associated', ...chinaLocation(114.266, 30.55), birthRegion: 'china',
     avatar: '/avatars/boji.png',
     intro: '春秋时期琴师，「高山流水遇知音」典故的主人公，本应用「知音」之名即源于此。',
     works: '相关琴曲与典故：《高山》《流水》。典故与后世传谱不能直接等同于可考证的个人作曲记录。',
@@ -72,8 +77,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '224 — 263年',
     era: 'ancient',
     region: '谯国铚县（今安徽濉溪）',
-    locationLabel: '安徽濉溪（古谯国铚县）', locationKind: 'birthplace', longitude: 116.7662, latitude: 33.915, birthRegion: 'china',
-    x: 66.4, y: 55.7,
+    locationLabel: '安徽濉溪（古谯国铚县）', locationKind: 'birthplace', ...chinaLocation(116.7662, 33.915), birthRegion: 'china',
     avatar: '/avatars/jikang.png',
     intro: '魏晋时期思想家、音乐家，「竹林七贤」之一，临刑前弹奏《广陵散》，叹「《广陵散》于今绝矣」。',
     works: '善弹《广陵散》，著《琴赋》《声无哀乐论》，是中国音乐美学史上的重要文献。',
@@ -86,8 +90,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '约1155 — 1221年',
     era: 'songyuan',
     region: '鄱阳（今江西鄱阳），长期游历江浙',
-    locationLabel: '江西鄱阳', locationKind: 'birthplace', longitude: 116.7036, latitude: 29.005, birthRegion: 'china',
-    x: 65.9, y: 68.4,
+    locationLabel: '江西鄱阳', locationKind: 'birthplace', ...chinaLocation(116.7036, 29.005), birthRegion: 'china',
     avatar: '/avatars/jiangkui.png',
     intro: '南宋词人、音乐家，自度曲（自作词曲）传世，是宋代词乐最重要的留存者。',
     works: '《白石道人歌曲》存词曲十七首，附宋俗字谱，含《扬州慢》《杏花天影》等名篇。',
@@ -96,8 +99,8 @@ export const CHINA_COMPOSERS: Composer[] = [
   },
   {
     id: 'zhu-zaiyu', name: '朱载堉', years: '1536 — 1611年', era: 'mingqing',
-    region: '河南沁阳', x: 58.8, y: 52.3, avatar: '',
-    locationLabel: '河南沁阳（古怀庆府河内县）', locationKind: 'birthplace', longitude: 112.9507, latitude: 35.087, birthRegion: 'china',
+    region: '河南沁阳', avatar: '',
+    locationLabel: '河南沁阳（古怀庆府河内县）', locationKind: 'birthplace', ...chinaLocation(112.9507, 35.087), birthRegion: 'china',
     intro: '明代乐律学家。通过数学计算与乐律实验探索十二平均律，体现了中国传统乐学与科学研究的联系。',
     works: '乐律著述《乐律全书》。此处收录其音乐理论贡献，不将乐律著作当作钢琴演奏曲目。',
     note: '学习提示：从传统乐律的科学探索理解文化传承与创新；把音乐听觉经验与可验证的测量、计算联系起来。',
@@ -109,8 +112,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '1893 — 1950年',
     era: 'modern',
     region: '江苏无锡',
-    locationLabel: '江苏无锡雷尊殿旁', locationKind: 'birthplace', longitude: 120.3119, latitude: 31.4912, birthRegion: 'china',
-    x: 70.5, y: 60.8,
+    locationLabel: '江苏无锡雷尊殿旁', locationKind: 'birthplace', ...chinaLocation(120.3119, 31.4912), birthRegion: 'china',
     avatar: '/avatars/huayanjun.png',
     intro: '民间音乐家，道士出身，晚年失明后沿街卖艺，1950年中央音乐学院为其抢录了仅存的几首乐曲。',
     works: '二胡曲《二泉映月》《听松》《寒春风曲》，琵琶曲《大浪淘沙》《昭君出塞》《龙船》。',
@@ -123,8 +125,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '1895 — 1932年',
     era: 'modern',
     region: '江苏江阴，任教于北平',
-    locationLabel: '江苏江阴西横街', locationKind: 'birthplace', longitude: 120.275, latitude: 31.91, birthRegion: 'china',
-    x: 70.4, y: 59.6, // 江阴，位于无锡以北
+    locationLabel: '江苏江阴西横街', locationKind: 'birthplace', ...chinaLocation(120.275, 31.91), birthRegion: 'china',
     avatar: '/avatars/liutianhua.png',
     intro: '近代民族音乐家，将二胡从民间伴奏乐器提升为独奏乐器并引入高等音乐教育。',
     works: '二胡曲《光明行》《空山鸟语》《良宵》等十首，及四十七首练习曲。',
@@ -137,8 +138,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '1905 — 1945年',
     era: 'modern',
     region: '出生于澳门，祖籍广东番禺，后赴延安',
-    locationLabel: '澳门', locationKind: 'birthplace', longitude: 113.5439, latitude: 22.1987, birthRegion: 'china',
-    x: 60.7, y: 87.4, // 珠江口西侧的澳门
+    locationLabel: '澳门', locationKind: 'birthplace', ...chinaLocation(113.5439, 22.1987), birthRegion: 'china',
     avatar: '/avatars/xianxinghai.png',
     intro: '人民音乐家。巴黎求学归国后投身抗日救亡歌咏运动，1938年赴延安任鲁迅艺术学院音乐系主任。',
     works: '《黄河大合唱》《生产大合唱》，歌曲《在太行山上》《到敌人后方去》等。',
@@ -151,8 +151,7 @@ export const CHINA_COMPOSERS: Composer[] = [
     years: '1912 — 1935年',
     era: 'modern',
     region: '云南昆明，活跃于上海',
-    locationLabel: '云南昆明甬道街', locationKind: 'birthplace', longitude: 102.8329, latitude: 24.8801, birthRegion: 'china',
-    x: 45.2, y: 80.5,
+    locationLabel: '云南昆明甬道街', locationKind: 'birthplace', ...chinaLocation(102.8329, 24.8801), birthRegion: 'china',
     avatar: '/avatars/nieer.png',
     intro: '中华人民共和国国歌作曲者。短暂一生中创作了大量反映民众疾苦与救亡呼声的歌曲。',
     works: '《义勇军进行曲》《卖报歌》《毕业歌》《大路歌》，民族器乐曲《金蛇狂舞》《翠湖春晓》（改编整理）。',

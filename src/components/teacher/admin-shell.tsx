@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { LayoutDashboard, Music2, ClipboardList, ClipboardCheck, Users, CalendarRange, BookOpen, MessagesSquare, Timer, Map, House, LogOut, Menu, ChevronRight, GraduationCap } from 'lucide-react'
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
@@ -29,13 +29,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useUser()
   const [open, setOpen] = useState(false)
   const [error, setError] = useState('')
-  useLayoutEffect(() => {
-    const previous = document.body.dataset.teacherAdmin
-    const wasDark = document.documentElement.classList.contains('dark')
-    document.documentElement.classList.remove('dark')
-    document.body.dataset.teacherAdmin = 'true'
-    return () => { if (previous === undefined) delete document.body.dataset.teacherAdmin; else document.body.dataset.teacherAdmin = previous; if (wasDark) document.documentElement.classList.add('dark') }
-  }, [])
   useEffect(() => {
     const sidebarLayout = window.matchMedia('(min-width: 80rem), (min-width: 64rem) and (orientation: landscape)')
     const closeDrawer = () => { if (sidebarLayout.matches) setOpen(false) }

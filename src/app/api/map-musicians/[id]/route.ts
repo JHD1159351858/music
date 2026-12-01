@@ -24,7 +24,7 @@ export async function PATCH(request: Request, context: Context) {
     const changesPosition = patch.x !== undefined || patch.y !== undefined || patch.map_revision !== undefined || merged.map_kind !== existing.data.map_kind
     if (merged.map_kind === 'china' && changesPosition &&
       (patch.map_revision !== CHINA_MAP_REVISION || patch.x === undefined || patch.y === undefined)) {
-      throw new ApiError('请在当前标准地图上重新选点')
+      throw new ApiError('请在当前中国地图上重新选点')
     }
     if (merged.map_kind === 'europe' && changesPosition &&
       (merged.map_revision === WESTERN_MAP_REVISION || existing.data.map_revision === WESTERN_MAP_REVISION) &&
