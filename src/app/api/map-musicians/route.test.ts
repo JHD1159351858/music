@@ -10,7 +10,7 @@ import { AUTH_SESSION_COOKIE, signAuthToken } from '@/lib/auth-session'
 import { CHINA_COMPOSERS, EUROPE_COMPOSERS } from '@/lib/composers'
 import { createLocalDatabaseClient } from '@/lib/local-database'
 import { deleteLocalFile, getLocalFileUrl, localFileMetadata, saveLocalFile } from '@/lib/local-files'
-import { CHINA_MAP_REVISION, type MapMusician } from '@/lib/map-musician-types'
+import { CHINA_MAP_REVISION, WESTERN_MAP_REVISION, type MapMusician } from '@/lib/map-musician-types'
 import { validateMapAvatar } from '@/lib/map-musicians'
 import { createScoreUploadReceipt } from '@/lib/score-upload-receipt'
 import { createSupabaseServer } from '@/lib/supabase-server'
@@ -136,6 +136,25 @@ test('new Chinese locations and later coordinate changes require the current map
   assert.equal(entry.map_revision, CHINA_MAP_REVISION)
   const url = `/api/map-musicians/${entry.id}`
   assert.equal((await PATCH(await request(url, teacher, { x: 30, y: 40, map_revision: null }, 'PATCH'), context(entry.id))).status, 400)
+})
+
+test('western map locations preserve legacy coordinates and persist the new geographic revision', async () => {
+  const original = await create({ ...draft(), map_kind: 'europe', era: 'romantic', region: '巴黎', map_revision: null })
+  const url = `/api/map-musicians/${original.id}`
+  const patch = async (body: Record<string, unknown>) => PATCH(await request(url, teacher, body, 'PATCH'), context(original.id))
+  const unchanged = await patch({ name: '更新人物资料' })
+  assert.equal(unchanged.status, 200)
+  assert.equal((await unchanged.json() as MapMusician).map_revision, null)
+  const moved = await patch({ x: 75.5, y: 25.1, map_revision: WESTERN_MAP_REVISION })
+  assert.equal(moved.status, 200)
+  assert.equal((await moved.json() as MapMusician).map_revision, WESTERN_MAP_REVISION)
+  assert.equal((await patch({ x: 30 })).status, 400)
+  assert.equal((await patch({ x: 30, y: 40, map_revision: null })).status, 400)
+  const fresh = await create({ ...draft(), map_kind: 'europe', era: 'modern20', region: '纽约', map_revision: WESTERN_MAP_REVISION, x: 43, y: 30 })
+  const rows = await (await GET(await request('/api/map-musicians?map_kind=europe', student))).json() as MapMusician[]
+  const saved = rows.find(person => person.id === fresh.id)
+  assert.deepEqual({ x: saved?.x, y: saved?.y, revision: saved?.map_revision }, { x: 43, y: 30, revision: WESTERN_MAP_REVISION })
+  assert.equal((await POST(await request('/api/map-musicians', teacher, { ...draft(), map_revision: WESTERN_MAP_REVISION }))).status, 400)
 })
 
 test('invalid map kind, era, required fields, point ranges and unsafe sources or avatar URLs are rejected', async () => {

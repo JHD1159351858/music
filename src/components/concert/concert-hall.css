@@ -160,7 +160,7 @@
   .repertoire-card-cover:hover img { transform: none; }
 }
 
-/* Start opposite the assistant and keep the whole menu inside the viewport when moved. */
+/* Start at the upper left and keep the whole menu inside the viewport when moved. */
 .concert-student { --concert-sidebar-width: 0rem; }
 .concert-student .concert-mobile-header { display: flex; align-items: center; justify-content: space-between; padding: .25rem 1.25rem; border-bottom: 1px solid var(--border); background: var(--card); }
 .concert-orbit {
@@ -172,7 +172,7 @@
   position: fixed;
   z-index: 45;
   left: clamp(calc(var(--orbit-pad-x) + var(--dock-size) / 2), var(--orbit-x, calc(var(--orbit-pad-x) + var(--orbit-size) / 2)), calc(100% - var(--orbit-pad-x) - var(--dock-size) / 2));
-  top: clamp(calc(var(--orbit-pad-y) + var(--dock-size) / 2), var(--orbit-y, calc(100dvh - var(--orbit-pad-y) - var(--orbit-size) / 2)), calc(100dvh - var(--orbit-pad-y) - var(--dock-size) / 2));
+  top: clamp(calc(var(--orbit-pad-y) + var(--dock-size) / 2), var(--orbit-y, calc(var(--orbit-pad-y) + var(--orbit-size) / 2)), calc(100dvh - var(--orbit-pad-y) - var(--dock-size) / 2));
   width: var(--dock-size);
   height: var(--dock-size);
   translate: -50% -50%;

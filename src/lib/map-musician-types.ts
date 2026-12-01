@@ -2,11 +2,13 @@ import type { Composer } from './composers'
 
 export type MapKind = 'china' | 'europe'
 export const CHINA_MAP_REVISION = 'china-gs2023-2767'
+export const WESTERN_MAP_REVISION = 'western-ne-50m'
+export type MapRevision = typeof CHINA_MAP_REVISION | typeof WESTERN_MAP_REVISION
 
 export interface MapMusician extends Composer {
   origin: 'builtin' | 'custom'
   map_kind: MapKind
-  map_revision: typeof CHINA_MAP_REVISION | null
+  map_revision: MapRevision | null
   teacher_id: string | null
   avatar_file_id: string | null
 }

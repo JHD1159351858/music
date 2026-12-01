@@ -1,3 +1,53 @@
+.westernMap {
+  --country-0: color-mix(in oklab, var(--card) 44%, oklch(.82 .055 88));
+  --country-1: color-mix(in oklab, var(--card) 44%, oklch(.78 .058 151));
+  --country-2: color-mix(in oklab, var(--card) 44%, oklch(.84 .058 45));
+  --country-3: color-mix(in oklab, var(--card) 44%, oklch(.79 .032 218));
+  --country-4: color-mix(in oklab, var(--card) 44%, oklch(.81 .034 325));
+  --country-5: color-mix(in oklab, var(--card) 44%, oklch(.77 .065 68));
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: color-mix(in oklab, var(--background) 75%, var(--card));
+}
+.countryShapes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.countryShapes path {
+  fill: var(--country-0);
+  stroke: color-mix(in oklab, var(--foreground) 43%, var(--card));
+  stroke-width: .85px;
+  stroke-linejoin: round;
+  transition: fill .16s ease;
+}
+.countryShapes path[data-color='1'] { fill: var(--country-1); }
+.countryShapes path[data-color='2'] { fill: var(--country-2); }
+.countryShapes path[data-color='3'] { fill: var(--country-3); }
+.countryShapes path[data-color='4'] { fill: var(--country-4); }
+.countryShapes path[data-color='5'] { fill: var(--country-5); }
+.countryShapes path[data-context='true'] { opacity: .7; }
+.countryShapes path[role='button'] { cursor: pointer; }
+.countryShapes path[role='button']:is(:hover, :focus-visible, [data-selected='true']) {
+  fill: color-mix(in oklab, var(--primary) 36%, var(--card));
+  stroke: var(--primary);
+  stroke-width: 1.7px;
+  outline: none;
+  opacity: 1;
+}
+.countryLabel {
+  position: absolute;
+  z-index: 2;
+  padding: 1px 2px;
+  border-radius: .2rem;
+  color: var(--foreground);
+  font: 600 12px/1.1 var(--font-serif), serif;
+  white-space: nowrap;
+  pointer-events: none;
+  text-shadow: 0 0 2px var(--card), 0 1px 2px var(--card);
+}
+.countryLabel[data-map-country] { pointer-events: auto; cursor: pointer; }
+.countryLabel[data-selected='true'] { color: var(--primary); background: var(--card); }
+.labelLine { pointer-events: none; stroke: color-mix(in oklab, var(--foreground) 47%, transparent); stroke-width: .65px; }
+
 .province {
   pointer-events: none;
   position: absolute;

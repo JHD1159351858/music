@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { constrainMapView, fitMapImage, INITIAL_MAP_VIEW, mapPointFromClick, zoomMapAt, type MapPoint, type MapSize, type MapView } from './map-viewport-math'
 
 interface Props {
-  src: string
+  src?: string
   title: string
   era?: string
   children: ReactNode
@@ -16,11 +16,13 @@ interface Props {
   attribution?: ReactNode
   landMask?: boolean
   darkDisplay?: boolean
+  tools?: ReactNode
+  renderBase?: (fitted: MapSize, zoom: number) => ReactNode
   renderOverlay?: (fitted: MapSize, zoom: number) => ReactNode
 }
 type Gesture = { view: MapView; point: MapPoint; distance: number }
 
-export function MusicMapViewport({ src, title, era, children, selectingPoint = false, onSelectPoint, imageSize = { width: 1024, height: 512 }, attribution, landMask = false, darkDisplay = false, renderOverlay }: Props) {
+export function MusicMapViewport({ src, title, era, children, selectingPoint = false, onSelectPoint, imageSize = { width: 1024, height: 512 }, attribution, landMask = false, darkDisplay = false, tools, renderBase, renderOverlay }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
   const [view, setView] = useState(INITIAL_MAP_VIEW)
@@ -84,7 +86,7 @@ export function MusicMapViewport({ src, title, era, children, selectingPoint = f
     if (!pointers.current.size) moved.current = false
     pointers.current.set(event.pointerId, point(event))
     if (pointers.current.size > 1) moved.current = true
-    const target = event.target instanceof Element ? event.target.closest('button') ?? event.currentTarget : event.currentTarget
+    const target = event.target instanceof Element ? event.target.closest('button, [data-map-country]') ?? event.currentTarget : event.currentTarget
     target.setPointerCapture(event.pointerId)
     startGesture()
   }
@@ -112,6 +114,7 @@ export function MusicMapViewport({ src, title, era, children, selectingPoint = f
   return <div className="flex h-full min-h-0 w-full min-w-0 flex-col">
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
       <div className="text-xs text-muted-foreground"><span className="mr-2 font-medium text-foreground">{era}</span>{title} · {attribution ? '人物分布' : '地域分布示意'}</div>
+      {tools}
       <div className="flex items-center gap-1" aria-label="地图缩放工具">
         <Button variant="ghost" size="icon" aria-label="缩小地图" disabled={view.zoom <= 1} onClick={() => update(zoomMapAt(viewRef.current, viewRef.current.zoom / 1.25, { x: 0, y: 0 }))}><Minus className="size-4" /></Button>
         <output aria-label="地图缩放比例" className="w-12 text-center text-xs tabular-nums text-muted-foreground">{Math.round(view.zoom * 100)}%</output>
@@ -131,7 +134,7 @@ export function MusicMapViewport({ src, title, era, children, selectingPoint = f
     }}>
       <div className={`absolute ${darkDisplay ? 'isolate' : ''}`} style={{ width: fitted.width, height: fitted.height, left: `calc(50% + ${view.x}px)`, top: `calc(50% + ${view.y}px)`, transform: `translate(-50%, -50%) scale(${view.zoom})` }}>
         {attribution && fitted.width > 0 && <span aria-hidden="true" className={`pointer-events-none absolute -inset-2 rounded-lg border border-primary/25 shadow-xl shadow-background/60 ${darkDisplay ? 'bg-background' : 'bg-card'}`} />}
-        {landMask ? <div role="img" aria-label={title} className="pointer-events-none absolute inset-0 bg-primary/40" style={{ mask: 'url(' + src + ') center / 100% 100% no-repeat' }} /> : (
+        {renderBase ? fitted.width > 0 && renderBase(fitted, view.zoom) : landMask ? <div role="img" aria-label={title} className="pointer-events-none absolute inset-0 bg-primary/40" style={{ mask: 'url(' + src + ') center / 100% 100% no-repeat' }} /> : (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={src} alt={title} width={imageSize.width} height={imageSize.height} draggable={false} className={`pointer-events-none absolute inset-0 h-full w-full max-w-none ${darkDisplay ? 'mix-blend-screen [filter:invert(1)_hue-rotate(180deg)_brightness(1.55)_sepia(.22)]' : attribution ? '' : 'opacity-80'}`} />)}
         {fitted.width > 0 && renderOverlay?.(fitted, view.zoom)}

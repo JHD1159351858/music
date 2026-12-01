@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { Loader2, Plus, Trash2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
 import { CHINA_ERAS, EUROPE_ERAS } from '@/lib/composers'
-import { CHINA_MAP_REVISION, type MapKind, type MapMusician, type MapMusicianInput } from '@/lib/map-musician-types'
+import type { MapKind, MapMusician, MapMusicianInput, MapRevision } from '@/lib/map-musician-types'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -20,6 +20,7 @@ interface Props {
   mapKind: MapKind
   era: string
   point: MapPoint
+  pointRevision: MapRevision | null
   initialDraft?: MapMusicianDraft
   onCancel: () => void
   onSaved: (musician: MapMusician) => void
@@ -34,7 +35,7 @@ async function responseJson<T>(response: Response): Promise<T> {
   return value as T
 }
 
-export function MapMusicianEditor({ musician, userId, mapKind, era, point, initialDraft, onCancel, onSaved, onReselect }: Props) {
+export function MapMusicianEditor({ musician, userId, mapKind, era, point, pointRevision, initialDraft, onCancel, onSaved, onReselect }: Props) {
   const [values, setValues] = useState<MapMusicianInput>(() => initialDraft?.values ?? {
     name: musician?.name ?? '', years: musician?.years ?? '', era: musician?.era ?? era,
     region: musician?.region ?? '', intro: musician?.intro ?? '', works: musician?.works ?? '', note: musician?.note ?? '',
@@ -80,7 +81,7 @@ export function MapMusicianEditor({ musician, userId, mapKind, era, point, initi
     try {
       const saved = await responseJson<MapMusician & { warning?: string }>(await fetch(musician ? `/api/map-musicians/${encodeURIComponent(musician.id)}` : '/api/map-musicians', {
         method: musician ? 'PATCH' : 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, sources, x: point.x, y: point.y, map_kind: mapKind, map_revision: mapKind === 'china' ? CHINA_MAP_REVISION : null }),
+        body: JSON.stringify({ ...values, sources, x: point.x, y: point.y, map_kind: mapKind, map_revision: pointRevision }),
       }))
       if (saved.warning) toast.warning(saved.warning)
       else toast.success(musician ? '音乐家资料已保存' : '音乐家已添加')

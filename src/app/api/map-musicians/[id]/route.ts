@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { actor, apiRoute, ApiError, dbCheck, readJson, teacher } from '@/lib/teaching-server'
 import { customMapMusician, mapMusicianPatchSchema, mapMusicianSchema, validateMapAvatar, type MapMusicianRow } from '@/lib/map-musicians'
 import { getTeachingFileUrl, removeUnusedTeachingFile } from '@/lib/teaching-files'
-import { CHINA_MAP_REVISION } from '@/lib/map-musician-types'
+import { CHINA_MAP_REVISION, WESTERN_MAP_REVISION } from '@/lib/map-musician-types'
 
 type Context = { params: Promise<{ id: string }> }
 async function cleanup(supabase: Parameters<typeof removeUnusedTeachingFile>[0], fileId: string | null): Promise<string | undefined> {
@@ -25,6 +25,11 @@ export async function PATCH(request: Request, context: Context) {
     if (merged.map_kind === 'china' && changesPosition &&
       (patch.map_revision !== CHINA_MAP_REVISION || patch.x === undefined || patch.y === undefined)) {
       throw new ApiError('请在当前标准地图上重新选点')
+    }
+    if (merged.map_kind === 'europe' && changesPosition &&
+      (merged.map_revision === WESTERN_MAP_REVISION || existing.data.map_revision === WESTERN_MAP_REVISION) &&
+      (patch.map_revision !== WESTERN_MAP_REVISION || patch.x === undefined || patch.y === undefined)) {
+      throw new ApiError('请在当前西方国家地图上重新选点')
     }
     await validateMapAvatar(supabase, user, merged.avatar_file_id, patch.avatar_receipt)
     const avatar = merged.avatar_file_id ? (await getTeachingFileUrl(merged.avatar_file_id)).url : ''

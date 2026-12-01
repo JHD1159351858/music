@@ -10,7 +10,7 @@ import { MusicMapViewport } from '@/components/map/music-map-viewport'
 import { MusicWorldViewport } from '@/components/map/music-world-viewport'
 import { MapMusicianEditor, type MapMusicianDraft } from '@/components/map/map-musician-editor'
 import type { MapPoint } from '@/components/map/map-viewport-math'
-import { CHINA_MAP_REVISION, type MapKind, type MapMusician } from '@/lib/map-musician-types'
+import { CHINA_MAP_REVISION, WESTERN_MAP_REVISION, type MapKind, type MapMusician, type MapRevision } from '@/lib/map-musician-types'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
 import {
@@ -20,7 +20,7 @@ import {
 import { Landmark, Globe2, Info, ExternalLink, BookOpen, Sparkles, ArrowLeft, Plus, MapPin, Pencil, Trash2, Loader2 } from 'lucide-react'
 
 interface Placement { musician: MapMusician | null; draft?: MapMusicianDraft }
-interface Editor extends Placement { point: MapPoint }
+interface Editor extends Placement { point: MapPoint; pointRevision: MapRevision | null }
 
 // 自然资源部 GS(2023)2767 标准图的完整公开图幅，存档自深圳新闻网转载图。
 const CHINA_MAP_SRC = '/maps/china-standard-gs2023-2767.png'
@@ -180,11 +180,11 @@ export default function MusicMapPage() {
         <ResizablePanelGroup orientation="horizontal" className={cn('!block !h-auto lg:!flex', map === 'china' ? 'lg:!h-[clamp(34rem,65dvh,49rem)]' : 'lg:!h-[clamp(36rem,calc(100dvh-18rem),60rem)]')}>
           <ResizablePanel id="music-history-map" defaultSize="66.67%" minSize="30%" className="lg:h-full">
           <div role="region" aria-label={map === 'china' ? '中国音乐史地图' : '西方音乐史地图'} className="min-w-0 lg:h-full">
-            {placement ? <MusicMapViewport key={`placement-${map}`} src={map === 'china' ? CHINA_MAP_SRC : '/maps/europe.png'} title={map === 'china' ? '中国标准地图' : '欧洲选点地图'} era={currentEra?.label} selectingPoint onSelectPoint={point => { setEditor({ ...placement, point }); setPlacement(null) }} imageSize={map === 'china' ? CHINA_MAP_SIZE : undefined} attribution={map === 'china' ? <>
+            {placement && map === 'china' ? <MusicMapViewport key="placement-china" src={CHINA_MAP_SRC} title="中国标准地图" era={currentEra?.label} selectingPoint onSelectPoint={point => { setEditor({ ...placement, point, pointRevision: CHINA_MAP_REVISION }); setPlacement(null) }} imageSize={CHINA_MAP_SIZE} attribution={<>
               <a href="https://www.mnr.gov.cn/sj/sjfw/ch/" target="_blank" rel="noreferrer" className="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline">自然资源部标准地图</a>
               <span className="rounded-sm border border-border px-1.5 py-0.5 tabular-nums">原图审图号 GS(2023)2767号</span>
               <a href={CHINA_MAP_SRC} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline sm:ml-auto">查看标准原图<ExternalLink className="size-3" /></a>
-            </> : undefined}>{null}</MusicMapViewport> : <MusicWorldViewport mapKind={map} era={currentEra?.label} people={composers.filter(person => litIds.has(person.id))} selectedId={activeId} onSelect={selectMusician} />}
+            </>}>{null}</MusicMapViewport> : placement ? <MusicWorldViewport key="placement-western" mapKind="europe" era={currentEra?.label} people={[]} selectedId={null} onSelect={() => {}} selectingPoint onSelectPoint={point => { setEditor({ ...placement, point, pointRevision: WESTERN_MAP_REVISION }); setPlacement(null) }} /> : <MusicWorldViewport mapKind={map} era={currentEra?.label} people={composers.filter(person => litIds.has(person.id))} selectedId={activeId} onSelect={selectMusician} />}
           </div>
           </ResizablePanel>
 
@@ -206,7 +206,7 @@ export default function MusicMapPage() {
 
                 {canManage && <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!!placement} onClick={() => {
                   if (needsNewPoint) setPlacement({ musician: active })
-                  else setEditor({ musician: active, point: { x: active.x, y: active.y } })
+                  else setEditor({ musician: active, point: { x: active.x, y: active.y }, pointRevision: active.map_revision })
                 }}><Pencil />{needsNewPoint ? '重新定位' : '编辑音乐家'}</Button><Button variant="ghost" size="sm" disabled={!!placement} onClick={() => { if (!placement) { setDeleteTarget(active); setDeleteError('') } }}><Trash2 />删除音乐家</Button></div>}
 
                 {showChat ? (
@@ -264,7 +264,7 @@ export default function MusicMapPage() {
           </>}
         </div>
       </section>
-      {editor && <MapMusicianEditor musician={editor.musician} userId={user.id} mapKind={map} era={era} point={editor.point} initialDraft={editor.draft} onCancel={() => setEditor(null)} onSaved={saveMusician} onReselect={draft => { setPlacement({ musician: editor.musician, draft }); setEditor(null) }} />}
+      {editor && <MapMusicianEditor musician={editor.musician} userId={user.id} mapKind={map} era={era} point={editor.point} pointRevision={editor.pointRevision} initialDraft={editor.draft} onCancel={() => setEditor(null)} onSaved={saveMusician} onReselect={draft => { setPlacement({ musician: editor.musician, draft }); setEditor(null) }} />}
       <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !deleteBusy.current) setDeleteTarget(null) }}>
         <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>删除音乐家</AlertDialogTitle><AlertDialogDescription>确认删除「{deleteTarget?.name}」？删除后，学生将无法再在地图中查看该人物。</AlertDialogDescription></AlertDialogHeader>{deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}<AlertDialogFooter><AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={event => { event.preventDefault(); void deleteMusician() }}>{deleting ? '删除中…' : '确认删除'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>
