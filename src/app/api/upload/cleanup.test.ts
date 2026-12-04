@@ -11,7 +11,7 @@ import * as uploadApi from './route'
 
 const student = 's0000000-0000-0000-0000-000000000001'
 const other = 's0000000-0000-0000-0000-000000000002'
-const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET'] as const
+const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET', 'COZE_BUCKET_ENDPOINT_URL', 'COZE_BUCKET_NAME'] as const
 const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082', 'hex')
 let original: Record<string, string | undefined>
 let directory: string
@@ -21,6 +21,8 @@ beforeEach(async () => {
   directory = await mkdtemp(path.join(os.tmpdir(), 'zhiyin-cover-cleanup-'))
   process.env.ZHIYIN_DATA_DIR = directory
   process.env.ZHIYIN_STORAGE_MODE = 'local'
+  delete process.env.COZE_BUCKET_ENDPOINT_URL
+  delete process.env.COZE_BUCKET_NAME
   process.env.ZHIYIN_SESSION_SECRET = 'isolated-cover-cleanup-secret-at-least-32-characters'
   createLocalDatabaseClient()
 })

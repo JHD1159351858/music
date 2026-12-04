@@ -58,9 +58,13 @@ test('an empty optional secret uses the persistent local signing key', async () 
 })
 
 test('cross-site and absent Origin fail state-changing requests', () => {
-  assert.equal(validRequestOrigin(new Request('http://localhost:5000/api/auth/start', { headers: { origin: 'http://localhost:5000' } })), true)
-  assert.equal(validRequestOrigin(new Request('http://localhost:5000/api/auth/start', { headers: { origin: 'https://evil.test' } })), false)
-  assert.equal(validRequestOrigin(new Request('http://localhost:5000/api/auth/start')), false)
+  const before = process.env.ZHIYIN_PUBLIC_ORIGIN
+  delete process.env.ZHIYIN_PUBLIC_ORIGIN
+  try {
+    assert.equal(validRequestOrigin(new Request('http://localhost:5000/api/auth/start', { headers: { origin: 'http://localhost:5000' } })), true)
+    assert.equal(validRequestOrigin(new Request('http://localhost:5000/api/auth/start', { headers: { origin: 'https://evil.test' } })), false)
+    assert.equal(validRequestOrigin(new Request('http://localhost:5000/api/auth/start')), false)
+  } finally { if (before === undefined) delete process.env.ZHIYIN_PUBLIC_ORIGIN; else process.env.ZHIYIN_PUBLIC_ORIGIN = before }
 })
 
 test('teacher security password has no default and rate-limits failed verified identities', () => {

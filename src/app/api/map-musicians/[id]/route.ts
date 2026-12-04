@@ -32,7 +32,9 @@ export async function PATCH(request: Request, context: Context) {
       throw new ApiError('请在当前西方国家地图上重新选点')
     }
     await validateMapAvatar(supabase, user, merged.avatar_file_id, patch.avatar_receipt)
-    const avatar = merged.avatar_file_id ? (await getTeachingFileUrl(merged.avatar_file_id)).url : ''
+    const fileId = merged.avatar_file_id
+    const unchangedLegacyAvatar = fileId === existing.data.avatar_file_id && !fileId?.startsWith('coze:') && !fileId?.startsWith('local:')
+    const avatar = fileId && !unchangedLegacyAvatar ? (await getTeachingFileUrl(fileId)).url : ''
     const values = { ...patch }
     Reflect.deleteProperty(values, 'avatar_receipt')
     const result = await supabase.from('map_musicians').update(values).eq('id', id).eq('teacher_id', user.id).select().single()

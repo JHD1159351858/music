@@ -8,6 +8,7 @@ import { localFileMetadata, localRasterFileType, LocalFileError } from './local-
 import { getScorePages, type ScoreFiles } from './score-pages'
 import type { ScorePage } from './teaching-types'
 import { verifyScoreUploadReceipt } from './score-upload-receipt'
+import { belongsToCozeFileOwner } from './coze-file-id'
 
 export class ApiError extends Error {
   constructor(message: string, public status = 400) { super(message) }
@@ -158,6 +159,7 @@ async function validateRemoteScoreFile(supabase: TeachingClient, user: TeachingP
 
 export async function validateFileReference(supabase: TeachingClient, user: TeachingProfile, fileId?: string | null, url?: string | null): Promise<string | null> {
   if (url?.startsWith('/api/files/') && (!fileId?.startsWith('local:') || url.split('?')[0] !== `/api/files/${fileId.slice(6)}`)) throw new ApiError('本站文件必须使用匹配的文件编号')
+  if (fileId?.startsWith('coze:') && !belongsToCozeFileOwner(fileId, user.id)) throw new ApiError('不能使用其他用户上传的文件', 403)
   if (!fileId?.startsWith('local:')) return null
   try {
     const metadata = await localFileMetadata(fileId)
@@ -183,6 +185,7 @@ export async function validateFileReference(supabase: TeachingClient, user: Teac
 }
 
 export async function canAccessTeachingFile(supabase: TeachingClient, user: TeachingProfile, fileId: string): Promise<boolean> {
+  if (belongsToCozeFileOwner(fileId, user.id)) return true
   let records = supabase.from('practice_records').select('id').eq('audio_file_id', fileId)
   if (user.role !== 'teacher') records = records.eq('user_id', user.id)
   const [scores, pageScores, coverScores, practice, musicians] = await Promise.all([

@@ -9,10 +9,17 @@
 - `CODER_SUPABASE_URL`、`CODER_SUPABASE_TENANT_ID`：业务数据访问所用 Supabase / PolarDB 地址与租户配置。
 - `CODER_SUPABASE_SERVICE_ROLE_KEY`：仅后端使用的 `service_role` / secret key。不可放进前端代码、公开环境变量或浏览器请求。旧的 `CODER_SUPABASE_ANON_KEY` 不再用于业务请求；远端仅配置匿名密钥时返回 HTTP 503，不会降级为匿名访问或另建本地数据。
 - `DATABASE_URL`：执行迁移时使用的 PostgreSQL 连接串，需连接同一个业务库。
-- `CODER_CODING_API_KEY`、`CODER_CODING_BASE_URL`：平台对象存储配置。
 - `CODER_CODING_MODEL_API_KEY`、`CODER_CODING_MODEL_BASE_URL`：原有 AI 分析、助教所用模型服务；按实际平台配置填写。
 
 密钥仅放服务端环境文件。用户通过超星认证建立签名会话，角色与数据归属由后端 API 校验；远端数据库不接受浏览器持匿名密钥直接读写业务表。
+
+### 扣子部署的文件存储
+
+在扣子编程中为**当前项目**接入内置「对象存储」，同步代码后重新部署。扣子分别为预览和线上应用提供存储桶。要确认线上接入成功，请在已发布的网站保存一页个人琴谱，刷新后重新打开，并在该项目的生产环境「对象存储 → 文件管理」核对新增对象。[扣子对象存储说明](https://docs.coze.cn/guides_integrate_storage)
+
+琴谱、封面、地图人物头像、练习录音和作业视频均通过项目的扣子存储身份上传。应用记录稳定文件编号并按需获取临时访问链接。`.coze` 的预览与部署启动命令指定 `ZHIYIN_FILE_STORAGE=coze`；缺少存储配置时，上传会返回配置提示。切换附件存储不需要修改数据库连接或课堂登录配置。
+
+原存储平台的文件编号不能直接在扣子桶中使用。已有记录继续保留，旧附件可从原始文件重新上传到扣子。独立本机开发时已有的 `local:` 文件仍从原数据目录读取。
 
 ## 数据库迁移
 

@@ -22,7 +22,7 @@ function cookieValue(response: Response, name: string): string {
 
 test('verified accounts use the selected classroom role and require the teacher password before granting teacher access', async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'zhiyin-auth-routes-'))
-  const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'CHAOXING_SSO_BASE_URL', 'CHAOXING_SSO_SHARED_SECRET', 'ZHIYIN_TEACHER_SECURITY_PASSWORD'] as const
+  const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'CHAOXING_SSO_BASE_URL', 'CHAOXING_SSO_SHARED_SECRET', 'ZHIYIN_TEACHER_SECURITY_PASSWORD', 'ZHIYIN_PUBLIC_ORIGIN'] as const
   const before = keys.map(key => process.env[key])
   let verified = 0
   const broker = createServer(async (request, response) => {
@@ -45,6 +45,7 @@ test('verified accounts use the selected classroom role and require the teacher 
   process.env.CHAOXING_SSO_BASE_URL = `http://127.0.0.1:${address.port}`
   process.env.CHAOXING_SSO_SHARED_SECRET = 'test-broker-secret'
   process.env.ZHIYIN_TEACHER_SECURITY_PASSWORD = '123456'
+  delete process.env.ZHIYIN_PUBLIC_ORIGIN
   try {
     assert.deepEqual(await (await session(new Request(origin + '/api/auth/session'))).json(), { user: null, teacherPending: false })
     assert.equal((await teacher(jsonRequest('/api/auth/teacher', { password: '123456' }))).status, 401)
@@ -169,12 +170,17 @@ test('verified accounts use the selected classroom role and require the teacher 
 
 test('missing provider configuration fails closed and cross-origin auth start is rejected', async () => {
   const previous = process.env.CHAOXING_SSO_BASE_URL
+  const previousOrigin = process.env.ZHIYIN_PUBLIC_ORIGIN
   delete process.env.CHAOXING_SSO_BASE_URL
+  delete process.env.ZHIYIN_PUBLIC_ORIGIN
   try {
     const missing = await start(jsonRequest('/api/auth/start', { role: 'student' }))
     assert.equal(missing.status, 503)
     assert.equal(cookieValue(missing, AUTH_SESSION_COOKIE), '')
     const crossSite = await start(new Request(origin + '/api/auth/start', { method: 'POST', headers: { origin: 'https://evil.test' }, body: JSON.stringify({ role: 'student' }) }))
     assert.equal(crossSite.status, 403)
-  } finally { if (previous !== undefined) process.env.CHAOXING_SSO_BASE_URL = previous }
+  } finally {
+    if (previous === undefined) delete process.env.CHAOXING_SSO_BASE_URL; else process.env.CHAOXING_SSO_BASE_URL = previous
+    if (previousOrigin === undefined) delete process.env.ZHIYIN_PUBLIC_ORIGIN; else process.env.ZHIYIN_PUBLIC_ORIGIN = previousOrigin
+  }
 })

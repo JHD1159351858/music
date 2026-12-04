@@ -7,6 +7,8 @@ const isProd =
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ['*.cxiagents.com'],
+  // Coze ships its own chunk loader; let Node load the server SDK directly.
+  serverExternalPackages: ['coze-coding-dev-sdk'],
 
   // 部署容器小内存下类型检查进程会 OOM（编译本身成功）；类型检查由提交门禁 ts-check 承担，构建只做编译
   typescript: {

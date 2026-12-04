@@ -51,6 +51,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "coder-coding-dev-sdk": "https://robot.chaoxing.com/coder-sdk/coder-coding-dev-sdk-1.0.0-20261013.f6eece2.tgz",
+    "coze-coding-dev-sdk": "0.7.32",
     "date-fns": "^4.1.0",
     "dotenv": "^17.2.3",
     "drizzle-kit": "^0.31.8",
