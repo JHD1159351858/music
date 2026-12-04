@@ -18,7 +18,7 @@ export async function POST(request: Request) {
     const form = await request.formData()
     const { user } = await actor(request, { user_id: form.get('user_id') })
     const requestedPurpose = form.get('purpose')
-    const purpose = requestedPurpose === 'map-avatar' || requestedPurpose === 'score-cover' ? requestedPurpose : undefined
+    const purpose = requestedPurpose === 'map-avatar' || requestedPurpose === 'score-cover' || requestedPurpose === 'score-page' ? requestedPurpose : undefined
     if (purpose === 'map-avatar') teacher(user)
     const file = form.get('file')
     if (!(file instanceof File) || !file.size) throw new ApiError('请选择非空的琴谱、录音或视频文件')
@@ -29,10 +29,10 @@ export async function POST(request: Request) {
     if (!type.startsWith('image/') && type !== 'application/pdf' && !type.startsWith('audio/') && !type.startsWith('video/')) throw new ApiError('仅支持图片、PDF、音频和视频文件', 415)
     const name = file.name.replace(/[\\/]/g, '_')
     const content = Buffer.from(await file.arrayBuffer())
-    if (purpose && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)
+    if ((purpose === 'map-avatar' || purpose === 'score-cover') && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)
     if (!cozeFilesEnabled()) {
       const uploaded = await saveLocalFile(content, name, type, user.id)
-      return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(purpose === 'score-cover' ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: user.id, fileType: type, purpose }) } : {}) })
+      return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(purpose ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: user.id, fileType: type, purpose }) } : {}) })
     }
     const fileId = await uploadCozeFile(content, name, type, user.id)
     try {
@@ -61,7 +61,8 @@ export async function DELETE(request: Request) {
     const { user, supabase } = await actor(request, body)
     const fileId = typeof body.file_id === 'string' ? body.file_id.trim() : ''
     const receipt = typeof body.receipt === 'string' ? body.receipt : null
-    if (!fileId || fileId.length > 5000 || !verifyScoreUploadReceipt(receipt, { fileId, ownerId: user.id, purpose: 'score-cover' })) throw new ApiError('仅可清理本人尚未保存的曲目封面上传', 403)
+    const verified = verifyScoreUploadReceipt(receipt, { fileId, ownerId: user.id, purpose: 'score-cover' }) || verifyScoreUploadReceipt(receipt, { fileId, ownerId: user.id, purpose: 'score-page' })
+    if (!fileId || fileId.length > 5000 || !verified) throw new ApiError('仅可清理本人尚未保存的琴谱文件上传', 403)
     const linked = await supabase.from('scores').select('id').eq('cover_file_id', fileId).limit(1)
     dbCheck(linked.error)
     if (linked.data?.length) throw new ApiError('封面已关联琴谱，不能作为未保存上传清理', 409)

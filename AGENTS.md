@@ -14,6 +14,8 @@
 - 数据：本机默认 SQLite（`data/zhiyin.sqlite`，`src/lib/local-database.ts` 自动建库），可设 `ZHIYIN_DATA_DIR` 指定持久目录；业务 CRUD 一律走 `/api/*` + `createSupabaseServer()` 统一数据入口。`ZHIYIN_STORAGE_MODE=supabase` 可使用原 Supabase／PolarDB 配置；远程 schema 在 `src/db/schema.ts`，迁移在 `drizzle/`。
 - LLM：`coder-coding-dev-sdk` LLMClient，对话统一走 `/api/chat`（SSE 流式），前端用 `src/components/chat-panel.tsx`（Reader 逐块渲染）
 - 文件：录音、谱图、头像与视频统一走 `/api/upload`。扣子预览和部署使用项目绑定的 Coze 对象存储，数据库保留 `coze:` 文件编号。独立本机开发可使用 `data/uploads` 与 `local:` 文件编号。
+- 琴谱上传（`src/components/practice/score-editor.tsx`）：**选文件后即后台预上传谱页**（`uploadPage`/`inFlightUploads` 防重复，状态区显示"正在预上传 N / M 页"），保存时 `uploadScorePages` 直接复用 `page.uploaded` 不再串行等待；未保存关闭/移除时由 `pageCleanup`（与 `coverCleanup` 同机制）调用 DELETE 清理孤儿文件。`/api/upload` 的 POST `purpose` 支持 `map-avatar | score-cover | score-page`（`score-page` 放行 PDF 不做栅格校验），DELETE 校验 `score-cover`/`score-page` receipt 且未关联 scores（`cover_file_id` / `pages` jsonb）才删除。
+- music21 解析环境：`.venv-music21/`（Python venv，`eslint.config.mjs` 已忽略）由 `.python-runtime/python/bin/python3` 创建，需 `music21` + `defusedxml`（否则 analyze.py 报"解析环境未安装完整"）；测试前确认环境存在。
 - 设计：深色音乐厅风格，规则见 `DESIGN.md`；只用语义主题变量，禁硬编码颜色
 
 ### 版本技术栈

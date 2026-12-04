@@ -100,10 +100,16 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
     const response = await fetch('/api/upload', { method: 'DELETE', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file_id: file.fileId, receipt: file.receipt }) })
     return response.ok || response.status === 409
   }))
+  const [pageCleanup] = useState(() => createScoreCoverCleanup(async file => {
+    const response = await fetch('/api/upload', { method: 'DELETE', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file_id: file.fileId, receipt: file.receipt }) })
+    return response.ok || response.status === 409
+  }))
+  const [preUpload, setPreUpload] = useState<Record<string, { done: number; total: number }>>({})
+  const inFlightUploads = useRef(new Map<string, Promise<UploadedScoreFile>>())
   useEffect(() => {
     mounted.current = true
-    return () => { mounted.current = false; pdfImport.current?.abort(); coverCleanup.discardAll() }
-  }, [coverCleanup])
+    return () => { mounted.current = false; pdfImport.current?.abort(); coverCleanup.discardAll(); pageCleanup.discardAll() }
+  }, [coverCleanup, pageCleanup])
   useEffect(() => {
     if (!isTeacher) return
     const controller = new AbortController()
@@ -123,7 +129,53 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   const selectedIndex = Math.min(batchIndex, drafts.length - 1)
   const visibleDrafts = batch ? drafts.slice(selectedIndex, selectedIndex + 1) : drafts
   const update = (id: string, patch: Partial<Draft>) => setDrafts((all) => all.map((d) => d.id === id ? { ...d, ...patch } : d))
-  const close = () => { pdfImport.current?.abort(); coverCleanup.discardAll(); onClose() }
+  const close = () => { pdfImport.current?.abort(); coverCleanup.discardAll(); pageCleanup.discardAll(); onClose() }
+  const uploadPage = (draftId: string, page: ScoreUploadPage): Promise<UploadedScoreFile> => {
+    const cached = inFlightUploads.current.get(page.id)
+    if (cached) return cached
+    if (!page.file) return Promise.reject(new Error('请为每一页选择琴谱图片'))
+    const body = new FormData()
+    body.append('file', page.file)
+    body.append('user_id', userId)
+    body.append('purpose', 'score-page')
+    const signal = AbortSignal.timeout(120_000)
+    const promise = fetch('/api/upload', { method: 'POST', body, signal })
+      .then(responseJson<UploadedScoreFile>)
+      .then(uploaded => {
+        pageCleanup.uploaded(uploaded)
+        if (mounted.current) setDrafts(all => all.map(item => item.id === draftId ? { ...item, pages: item.pages.map(p => p.id === page.id ? { ...p, uploaded } : p) } : item))
+        return uploaded
+      })
+      .catch((error: unknown) => {
+        inFlightUploads.current.delete(page.id)
+        if (signal.aborted) throw new Error('上传琴谱超时，请重试。')
+        throw error
+      })
+    inFlightUploads.current.set(page.id, promise)
+    return promise
+  }
+  const preUploadDraft = (draftId: string, pages: ScoreUploadPage[]) => {
+    const todo = pages.filter(page => !page.uploaded && page.file)
+    if (!todo.length) return
+    let done = 0
+    setPreUpload(prev => ({ ...prev, [draftId]: { done: 0, total: todo.length } }))
+    for (const page of todo) {
+      void uploadPage(draftId, page)
+        .catch(() => {})
+        .finally(() => {
+          done += 1
+          setPreUpload(prev => {
+            if (!prev[draftId]) return prev
+            if (done >= todo.length) {
+              const rest = { ...prev }
+              delete rest[draftId]
+              return rest
+            }
+            return { ...prev, [draftId]: { done, total: todo.length } }
+          })
+        })
+    }
+  }
   const changeCover = (draft: Draft, file: File | null) => {
     coverCleanup.discard(draft.cover?.fileId)
     update(draft.id, { cover_file: file, cover: null, autoCover: false, status: 'pending', error: '' })
@@ -141,6 +193,8 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
     const draft = drafts.find(item => item.id === id)
     if (!draft) return
     const pages = change(draft.pages)
+    const removed = draft.pages.filter(page => !pages.some(next => next.id === page.id))
+    for (const page of removed) if (page.uploaded) pageCleanup.discard(page.uploaded.fileId)
     const newFirst = draft.autoCover && draft.pages[0]?.id !== pages[0]?.id
     if (newFirst) coverCleanup.discard(draft.cover?.fileId)
     update(id, { pages, ...(newFirst && { cover: null, cover_file: null }), status: 'pending', error: '' })
@@ -187,7 +241,9 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       const cover = usePdfCover ? await getUploadedScoreCover(file, signal) : null
       if (signal.aborted) return
       const title = file.name.replace(/\.pdf$/i, '')
-      setDrafts(all => [...all, ...converted.map((pages, index) => ({ ...makeDraft(pages, converted.length > 1 ? `${title}（曲目 ${index + 1}）` : title), cover_file: index === 0 ? cover : null, autoCover: !(index === 0 && usePdfCover) }))])
+      const newcomers = converted.map((pages, index) => ({ ...makeDraft(pages, converted.length > 1 ? `${title}（曲目 ${index + 1}）` : title), cover_file: index === 0 ? cover : null, autoCover: !(index === 0 && usePdfCover) }))
+      setDrafts((all) => [...all, ...newcomers])
+      for (const draft of newcomers) preUploadDraft(draft.id, draft.pages)
       setPdfPreview(null)
     })
   }
@@ -244,7 +300,9 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       return
     }
     if (draftId) {
-      changePages(draftId, (pages) => [...pages, ...selected.map(makePage)])
+      const added = selected.map(makePage)
+      changePages(draftId, (pages) => [...pages, ...added])
+      preUploadDraft(draftId, added)
       return
     }
     const groups = grouped ? [selected] : selected.map(file => [file])
@@ -252,7 +310,9 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       const names = [...drafts.map(draft => draft.title), ...selected.map(file => file.name.replace(/\.[^.]+$/, ''))]
       if (new Set(names).size < names.length) toast.info('队列含同名曲目，将分别保存，可逐首修改曲名')
     }
-    setDrafts((all) => [...all, ...groups.map(files => makeDraft(files))])
+    const newcomers = groups.map(files => makeDraft(files))
+    setDrafts((all) => [...all, ...newcomers])
+    for (const draft of newcomers) preUploadDraft(draft.id, draft.pages)
   }
 
   const save = async () => {
@@ -286,9 +346,13 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       update(draft.id, { status: 'saving', error: '' })
       try {
         const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumber) => {
+          const page = draft.pages[pageNumber - 1]
+          const inflight = page && page.file === file ? inFlightUploads.current.get(page.id) : undefined
+          if (inflight) return inflight
           const body = new FormData()
           body.append('file', file)
           body.append('user_id', userId)
+          body.append('purpose', 'score-page')
           return saveRequest<UploadedScoreFile>(`上传第 ${pageNumber} / ${draft.pages.length} 页`, '/api/upload', { method: 'POST', body })
         }, (id, uploaded) => setDrafts(all => all.map(item => item.id === draft.id ? { ...item, pages: item.pages.map(page => page.id === id ? { ...page, uploaded } : page) } : item)))
         let cover = draft.cover
@@ -323,6 +387,7 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
           }),
         })
         coverCleanup.saved(cover?.fileId)
+        for (const file of uploadedPages) pageCleanup.saved(file.fileId)
         lastSaved = saved
         if (saved.warning) toast.warning(saved.warning)
         update(draft.id, { status: 'done' })
@@ -373,7 +438,7 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
                 {draft.status === 'done' ? <Check className="h-4 w-4 text-primary" /> : <FileMusic className="h-4 w-4 text-primary" />}
                 <span className="min-w-0 flex-1 truncate">{index + 1}. {draft.title || '未命名琴谱'} · {originalPdf ? 'PDF 原件' : String(draft.pages.length) + ' 页'}</span>
                 {draft.status === 'done' && <span className="text-primary">已保存</span>}
-                {!score && draft.status !== 'done' && <Button type="button" variant="ghost" size="sm" onClick={() => { coverCleanup.discard(draft.cover?.fileId); setDrafts((all) => all.filter((d) => d.id !== draft.id)) }}>移除</Button>}
+                {!score && draft.status !== 'done' && <Button type="button" variant="ghost" size="sm" onClick={() => { coverCleanup.discard(draft.cover?.fileId); for (const page of draft.pages) if (page.uploaded) pageCleanup.discard(page.uploaded.fileId); setDrafts((all) => all.filter((d) => d.id !== draft.id)) }}>移除</Button>}
               </div>
               {embedded && properties(draft)}
               <div className={embedded ? 'score-editor-cover' : undefined}>
@@ -399,7 +464,11 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
         </div>
         <div className={`flex justify-between gap-3 border-t border-border ${embedded ? 'shrink-0 flex-col-reverse px-5 py-4' : 'items-center pt-4'}`}>
           <span role="status" className="text-xs text-muted-foreground">
-            {batch || completed ? `${completed} / ${drafts.length} 份已保存${saveStage ? ` · ${saveStage}` : ''}` : saveStage ?? '同一琴谱的多张图片共用曲目属性，按页序保存'}
+            {(() => {
+              const active = Object.values(preUpload).filter((value) => value.done < value.total)
+              const preUploadLabel = active.length ? `正在预上传 ${active.reduce((sum, value) => sum + value.done, 0)} / ${active.reduce((sum, value) => sum + value.total, 0)} 页…` : null
+              return batch || completed ? `${completed} / ${drafts.length} 份已保存${saveStage ? ` · ${saveStage}` : preUploadLabel ? ` · ${preUploadLabel}` : ''}` : saveStage ?? preUploadLabel ?? '同一琴谱的多张图片共用曲目属性，按页序保存'
+            })()}
           </span>
           {pending.length ? <Button onClick={save} disabled={saving || pdfBusy} className="shrink-0 gap-2">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? '正在保存…' : drafts.some((d) => d.status === 'error') ? `重试未成功的 ${pending.length} 份` : score ? '保存修改' : `保存 ${pending.length} 份琴谱`}</Button> : <Button onClick={close}>{completed ? '完成' : '关闭'}</Button>}
         </div>

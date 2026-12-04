@@ -61,6 +61,7 @@ const eslintConfig = defineConfig([
     // Self-contained python (build-time download, optional music21 parser):
     '.python-runtime/**',
     '.python-packages/**',
+    '.venv-music21/**',
     // Script files (CommonJS / helper smoke & seed tools):
     'scripts/**/*.js',
     'scripts/**/*.mjs',

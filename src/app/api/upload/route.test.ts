@@ -77,6 +77,23 @@ test('Coze uploads enforce avatar roles and image types, sign the stored bytes a
     assert.deepEqual(await cleanup.json(), { removed: true })
     assert.equal(bucket.files.has(cover.fileId.slice(5)), false)
     assert.equal(bucket.files.size, 2)
+    const scorePageResponse = await upload(student, png, 'image/png', 'score-page')
+    assert.equal(scorePageResponse.status, 200, await scorePageResponse.clone().text())
+    const scorePage = await scorePageResponse.json() as { fileId: string; receipt: string }
+    assert.equal(verifyScoreUploadReceipt(scorePage.receipt, { fileId: scorePage.fileId, ownerId: student, purpose: 'score-page' }), 'image/png')
+    assert.equal(verifyScoreUploadReceipt(scorePage.receipt, { fileId: scorePage.fileId, ownerId: student, purpose: 'score-cover' }), null)
+    const pageToken = await signAuthToken({ kind: 'session', userId: student, role: 'student', expiresAt: Date.now() + 60000 })
+    const pageCleanup = await DELETE(new Request('http://localhost/api/upload', {
+      method: 'DELETE', headers: { cookie: `${AUTH_SESSION_COOKIE}=${pageToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ file_id: scorePage.fileId, receipt: scorePage.receipt }),
+    }))
+    assert.equal(pageCleanup.status, 200, await pageCleanup.clone().text())
+    assert.deepEqual(await pageCleanup.json(), { removed: true })
+    assert.equal(bucket.files.has(scorePage.fileId.slice(5)), false)
+    assert.equal(bucket.files.size, 2)
+    const pdfResponse = await upload(student, Buffer.from('%PDF-1.4 score page fixture'), 'application/pdf', 'score-page')
+    assert.equal(pdfResponse.status, 200, await pdfResponse.clone().text())
+    assert.equal(bucket.files.size, 3)
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()))
     for (const key of keys) {

@@ -107,3 +107,22 @@ test('score covers have a 10MB upload limit while spectrum uploads retain their 
   assert.equal(response.status, 413)
   assert.equal(typeof (await upload(undefined, content)).fileId, 'string')
 })
+
+test('an unassociated score-page upload can be discarded and removed', async () => {
+  const page = await upload('score-page')
+  assert.ok(page.receipt, 'score-page uploads need a cleanup receipt')
+  const response = await discard(student, page)
+  assert.equal(response.status, 200, await response.clone().text())
+  assert.deepEqual(await response.json(), { removed: true })
+  await assert.rejects(localFileMetadata(page.fileId))
+})
+
+test('a score-page upload already used by a saved score cannot be removed', async () => {
+  const page = await upload('score-page')
+  const saved = await createLocalDatabaseClient().from('scores').insert({ id: 'associated-score-page', title: '已保存谱页', composer: '作者', category: 'domestic', difficulty: 'beginner', source: 'student', owner_id: student, pages: [{ file_id: page.fileId, file_type: 'image/png' }] })
+  assert.equal(saved.error, null)
+  const response = await discard(student, page)
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { removed: false })
+  await localFileMetadata(page.fileId)
+})
