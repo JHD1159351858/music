@@ -1,0 +1,99 @@
+.piano-transition { display: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='paused']) .piano-transition {
+    position: absolute;
+    inset: 0.2rem 0 auto;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(.5rem, 1.5vw, 1.5rem);
+    width: min(42rem, 82%);
+    height: clamp(1.1rem, 2.6vw, 2rem);
+    margin-inline: auto;
+    pointer-events: none;
+    animation: piano-phrase 1.35s ease-out both;
+  }
+  .piano-transition::before, .piano-transition::after {
+    content: '';
+    flex: 1;
+    height: 13px;
+    background: repeating-linear-gradient(to bottom, var(--primary) 0 1px, transparent 1px 3px);
+    mask-image: linear-gradient(to right, transparent, var(--foreground));
+    transform-origin: right;
+    animation: piano-staff .65s ease-out both;
+  }
+  .piano-transition::after {
+    mask-image: linear-gradient(to left, transparent, var(--foreground));
+    transform-origin: left;
+  }
+  .piano-transition-keys {
+    display: flex;
+    gap: 2px;
+    width: clamp(5.5rem, 13vw, 9rem);
+    height: 100%;
+    padding: 2px 3px 3px;
+    border-top: 2px solid var(--primary);
+    border-radius: 2px 2px 5px 5px;
+    background: var(--background);
+    box-shadow: 0 2px 12px color-mix(in srgb, var(--primary) 30%, transparent);
+  }
+  .piano-transition-keys i {
+    position: relative;
+    flex: 1;
+  }
+  .piano-transition-keys i::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 0 0 2px 2px;
+    background: linear-gradient(var(--muted-foreground), var(--foreground));
+    transform-origin: top;
+    animation: piano-keypress .45s ease-out both;
+    animation-delay: inherit;
+  }
+  /* C, D, F, G and A each have a black key on the right. */
+  .piano-transition-keys i:is(:nth-child(1), :nth-child(2), :nth-child(4), :nth-child(5), :nth-child(6))::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    inset: 0 -30% auto auto;
+    width: 52%;
+    height: 62%;
+    border-radius: 0 0 1px 1px;
+    background: linear-gradient(var(--background) 75%, var(--secondary));
+    box-shadow: 0 1px 2px var(--background);
+  }
+  :root:not([data-motion='paused']) :is(.concert-content, .teacher-admin main) h1 {
+    animation: piano-title-enter .32s ease-out;
+  }
+  :is(.concert-module > header, .repertoire-header, .admin-page-header) { position: relative; }
+  :root:not([data-motion='paused']) :is(.concert-module > header, .repertoire-header, .admin-page-header)::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--primary) 75%, var(--foreground));
+    transform-origin: left;
+    pointer-events: none;
+    animation: piano-string .85s ease-out both;
+  }
+}
+
+@keyframes piano-phrase {
+  0% { opacity: 0; translate: 0 -4px; }
+  15%, 72% { opacity: 1; translate: 0 0; }
+  100% { visibility: hidden; opacity: 0; translate: 0 -3px; }
+}
+@keyframes piano-staff { from { scale: 0 1; } }
+@keyframes piano-keypress {
+  0%, 100% { transform: scaleY(1); }
+  35% { transform: scaleY(.84); background: var(--primary); box-shadow: 0 2px 8px var(--primary); }
+}
+@keyframes piano-title-enter { from { opacity: .5; translate: 0 5px; } }
+@keyframes piano-string {
+  from { scale: 0 1; opacity: 0; }
+  45% { opacity: .85; }
+  to { scale: 1 1; opacity: 0; }
+}

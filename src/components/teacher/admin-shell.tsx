@@ -7,6 +7,7 @@ import { LayoutDashboard, Music2, ClipboardList, ClipboardCheck, Users, Calendar
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { UserProfile } from '@/components/auth/user-profile'
+import { PianoTransition } from '@/components/concert/piano-transition'
 import { useUser } from '@/lib/user-context'
 import { cn } from '@/lib/utils'
 
@@ -57,7 +58,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         <div className="flex min-w-0 items-center gap-3"><Sheet open={open} onOpenChange={setOpen}><SheetTrigger asChild><Button aria-label="打开管理导航" variant="ghost" size="icon" className="md:size-11 lg:landscape:hidden xl:hidden"><Menu className="size-5" /></Button></SheetTrigger><SheetContent side="left" className="teacher-sidebar w-60 border-sidebar-border p-0"><SheetTitle className="sr-only">教师管理导航</SheetTitle><SheetDescription className="sr-only">选择教学管理模块，或返回知音首页。</SheetDescription>{sidebar()}</SheetContent></Sheet><nav aria-label="面包屑" className="flex items-center gap-2 truncate text-sm"><Link href="/teacher" className="hidden text-muted-foreground sm:inline">教师工作台</Link><ChevronRight className="hidden size-3.5 text-muted-foreground sm:block" /><span>{title}</span>{pathname.startsWith('/teacher/tasks/') && <><ChevronRight className="size-3.5 text-muted-foreground" /><span className="text-muted-foreground">任务详情</span></>}</nav></div>
         <div className="flex shrink-0 items-center gap-3"><span className="hidden rounded-md bg-primary/8 px-2 py-1 text-[11px] text-primary sm:inline">教师端</span>{user && <UserProfile user={user}><Button variant="ghost" className="gap-2 px-2" aria-label="查看我的资料"><span className="flex size-8 items-center justify-center rounded-full bg-muted text-primary"><GraduationCap className="size-4" /></span><span className="max-w-32 truncate text-sm font-medium">{user.display_name}</span></Button></UserProfile>}</div>
       </header>
-      <main className={cn('mx-auto p-4 md:p-6 xl:p-8', !isMap && 'max-w-[1680px]')}>{children}</main>
+      <main className={cn('relative mx-auto p-4 md:p-6 xl:p-8', !isMap && 'max-w-[1680px]')}>
+        <PianoTransition key={active?.href ?? pathname} />
+        {children}
+      </main>
     </div>
   </div>
 }

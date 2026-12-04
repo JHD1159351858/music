@@ -3,15 +3,15 @@ export interface ScoreUploadPage { id: string; file: File | null; uploaded: Uplo
 
 export async function uploadScorePages(
   pages: readonly ScoreUploadPage[],
-  upload: (file: File) => Promise<UploadedScoreFile>,
+  upload: (file: File, pageNumber: number) => Promise<UploadedScoreFile>,
   onUploaded: (id: string, uploaded: UploadedScoreFile) => void,
 ): Promise<UploadedScoreFile[]> {
   const files: UploadedScoreFile[] = []
-  for (const page of pages) {
+  for (const [index, page] of pages.entries()) {
     let uploaded = page.uploaded
     if (!uploaded) {
       if (!page.file) throw new Error('请为每一页选择琴谱图片')
-      uploaded = await upload(page.file)
+      uploaded = await upload(page.file, index + 1)
       onUploaded(page.id, uploaded)
     }
     files.push(uploaded)

@@ -2,10 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { BarChart3, BookOpen, ClipboardList, FileMusic, House, LogOut, Map, MessagesSquare, Compass, Music2, UserRound } from 'lucide-react'
 import { useUser } from '@/lib/user-context'
 import { UserProfile } from '@/components/auth/user-profile'
+import { PianoTransition } from './piano-transition'
+import { NoteBurst } from './note-burst'
 import { cn } from '@/lib/utils'
 
 const navigation = [
@@ -28,6 +30,7 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
   const background = navigation.some(item => item.href !== '/' && item.href === modulePath) ? `/backgrounds/piano${modulePath}.png` : null
   const backgroundState = background ? backgrounds[background] : 'ready'
   const [menuOpen, setMenuOpen] = useState(false)
+  const [previewKey, setPreviewKey] = useState<number | null>(null)
   const [dockEdge, setDockEdge] = useState<'left' | 'right' | 'top' | 'bottom' | null>('left')
   const dock = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -101,19 +104,26 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
         onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag}
         onLostPointerCapture={event => { if (drag.current?.id === event.pointerId) drag.current = null }}
         onClick={event => { if (event.detail === 0) setMenuOpen(open => !open) }}>
-        <Compass aria-hidden="true" /><span>{menuOpen ? '课堂导航' : '导航'}</span>
+        {menuOpen ? <span className="concert-orbit-keys" aria-hidden="true">{navigation.map((item, index) =>
+          <i key={item.href} style={{ '--key-step': index } as CSSProperties} data-pressed={previewKey === index || undefined} />
+        )}</span> : <Compass aria-hidden="true" />}<span>{menuOpen ? '课堂导航' : '导航'}</span>
       </button>
       <nav id="classroom-navigation" aria-label="课堂导航" hidden={!menuOpen} className="concert-orbit-links">{navigation.map((item, index) => {
         const active = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
         const angle = 2 * Math.PI * index / navigation.length
-        const position = { left: (50 + 34 * Math.sin(angle)).toFixed(3) + '%', top: (47 - 34 * Math.cos(angle)).toFixed(3) + '%' }
-        return <Link key={item.href} href={item.href} style={position} aria-current={active ? 'page' : undefined} onClick={event => {
+        const position = { left: (50 + 34 * Math.sin(angle)).toFixed(3) + '%', top: (47 - 34 * Math.cos(angle)).toFixed(3) + '%', '--key-step': index } as CSSProperties
+        return <Link key={item.href} href={item.href} style={position} aria-current={active ? 'page' : undefined}
+          onPointerEnter={() => setPreviewKey(index)} onPointerLeave={() => setPreviewKey(null)}
+          onFocus={() => setPreviewKey(index)} onBlur={() => setPreviewKey(null)} onClick={event => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
           if (onNavigate) { event.preventDefault(); onNavigate(item.href) }
-        }}><span className="concert-orbit-icon"><item.icon aria-hidden="true" /></span><span className="concert-orbit-label">{item.label}</span></Link>
+        }}><span className="concert-orbit-icon"><item.icon aria-hidden="true" /><NoteBurst /></span><span className="concert-orbit-label">{item.label}</span></Link>
       })}</nav>
     </div>
     <header className="concert-mobile-header"><Link href="/" className="flex items-center gap-2 font-serif text-lg"><Music2 className="size-5 text-primary" />知音</Link><div className="flex items-center gap-1">{user ? <><UserProfile user={user}><button aria-label="我的资料" className="grid size-11 place-items-center text-muted-foreground"><UserRound className="size-5" /></button></UserProfile><button aria-label="退出登录" onClick={() => void leave()} className="grid size-11 place-items-center text-muted-foreground"><LogOut className="size-5" /></button></> : <button onClick={login} className="min-h-11 text-sm text-primary">登录课堂</button>}</div>{error && <p role="alert" className="basis-full text-xs text-destructive">{error}</p>}</header>
-    <main className="concert-main" data-module={pathname.split('/')[1]} data-background={backgroundState} aria-busy={!backgroundState}><div className="concert-content">{backgroundState ? children : <div role="status" className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">正在准备页面…</div>}</div></main>
+    <main className="concert-main" data-module={pathname.split('/')[1]} data-background={backgroundState} aria-busy={!backgroundState}>
+      {backgroundState && <PianoTransition key={modulePath} />}
+      <div className="concert-content">{backgroundState ? children : <div role="status" className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">正在准备页面…</div>}</div>
+    </main>
   </div>
 }

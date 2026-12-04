@@ -82,7 +82,8 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   }] : [])
   const [uploadMode, setUploadMode] = useState('grouped')
   const [batchIndex, setBatchIndex] = useState(0)
-  const [saving, setSaving] = useState(false)
+  const [saveStage, setSaveStage] = useState<string | null>(null)
+  const saving = saveStage !== null
   const saveInProgress = useRef(false)
   const [usePdfCover, setUsePdfCover] = useState(false)
   const [pdfProgress, setPdfProgress] = useState('')
@@ -264,9 +265,19 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       if (!batch || invalid.size === pending.length) return
     }
     saveInProgress.current = true
-    setSaving(true)
+    setSaveStage('准备保存琴谱…')
     onSavingChange?.(true)
     coverCleanup.beginSave()
+    const saveRequest = async <T,>(step: string, url: string, options: RequestInit): Promise<T> => {
+      setSaveStage(`正在${step}…`)
+      const signal = AbortSignal.timeout(120_000)
+      try {
+        return await responseJson<T>(await fetch(url, { ...options, signal }))
+      } catch (error: unknown) {
+        if (signal.aborted) throw new Error(`${step}超时，请重试。`)
+        throw error
+      }
+    }
     let successes = 0
     let lastSaved: Score | undefined
     for (const draft of pending) {
@@ -274,16 +285,17 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       if (invalid.has(draft.id)) continue
       update(draft.id, { status: 'saving', error: '' })
       try {
-        const uploadedPages = await uploadScorePages(draft.pages, async (file) => {
+        const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumber) => {
           const body = new FormData()
           body.append('file', file)
           body.append('user_id', userId)
-          return responseJson<UploadedScoreFile>(await fetch('/api/upload', { method: 'POST', body }))
+          return saveRequest<UploadedScoreFile>(`上传第 ${pageNumber} / ${draft.pages.length} 页`, '/api/upload', { method: 'POST', body })
         }, (id, uploaded) => setDrafts(all => all.map(item => item.id === draft.id ? { ...item, pages: item.pages.map(page => page.id === id ? { ...page, uploaded } : page) } : item)))
         let cover = draft.cover
         const firstFile = draft.pages[0]?.file
         let coverFile = draft.cover_file
         if (!cover && !coverFile && draft.autoCover && firstFile) {
+          setSaveStage('正在生成琴谱封面…')
           coverFile = await getUploadedScoreCover(firstFile)
           if (!coverFile) update(draft.id, { autoCover: false })
         }
@@ -292,13 +304,13 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
           body.append('file', coverFile)
           body.append('user_id', userId)
           body.append('purpose', 'score-cover')
-          cover = await responseJson<UploadedScoreFile>(await fetch('/api/upload', { method: 'POST', body }))
+          cover = await saveRequest<UploadedScoreFile>('上传琴谱封面', '/api/upload', { method: 'POST', body })
           coverCleanup.uploaded(cover)
           if (!mounted.current) coverCleanup.discard(cover.fileId)
           update(draft.id, { cover })
         }
         const uploaded = uploadedPages[0]
-        const saved = await responseJson<Score & { warning?: string }>(await fetch(score ? `/api/scores/${score.id}?user_id=${userId}` : '/api/scores', {
+        const saved = await saveRequest<Score & { warning?: string }>('保存琴谱记录', score ? `/api/scores/${score.id}?user_id=${userId}` : '/api/scores', {
           method: score ? 'PATCH' : 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -309,7 +321,7 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
             image_url: uploaded?.fileId ? null : uploaded?.url, file_id: uploaded?.fileId || null, file_name: uploaded?.name, file_type: uploaded?.type,
             pages: uploadedPages.map(file => ({ image_url: file.fileId ? null : file.url, file_id: file.fileId || null, file_name: file.name, file_type: file.type, upload_receipt: file.receipt })),
           }),
-        }))
+        })
         coverCleanup.saved(cover?.fileId)
         lastSaved = saved
         if (saved.warning) toast.warning(saved.warning)
@@ -321,7 +333,7 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
     }
     coverCleanup.endSave()
     saveInProgress.current = false
-    setSaving(false)
+    setSaveStage(null)
     onSavingChange?.(false)
     if (successes && mounted.current) {
       onSaved(lastSaved)
@@ -386,7 +398,9 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
         </div>
         </div>
         <div className={`flex justify-between gap-3 border-t border-border ${embedded ? 'shrink-0 flex-col-reverse px-5 py-4' : 'items-center pt-4'}`}>
-          <span role="status" className="text-xs text-muted-foreground">{batch || completed ? `${completed} / ${drafts.length} 份已保存${saving ? ' · 正在保存《' + (drafts.find(draft => draft.status === 'saving')?.title ?? '') + '》' : ''}` : '同一琴谱的多张图片共用曲目属性，按页序保存'}</span>
+          <span role="status" className="text-xs text-muted-foreground">
+            {batch || completed ? `${completed} / ${drafts.length} 份已保存${saveStage ? ` · ${saveStage}` : ''}` : saveStage ?? '同一琴谱的多张图片共用曲目属性，按页序保存'}
+          </span>
           {pending.length ? <Button onClick={save} disabled={saving || pdfBusy} className="shrink-0 gap-2">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? '正在保存…' : drafts.some((d) => d.status === 'error') ? `重试未成功的 ${pending.length} 份` : score ? '保存修改' : `保存 ${pending.length} 份琴谱`}</Button> : <Button onClick={close}>{completed ? '完成' : '关闭'}</Button>}
         </div>
   </>

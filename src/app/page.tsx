@@ -13,6 +13,7 @@ import { LoginDialog } from '@/components/auth/login-dialog'
 import { UserProfile } from '@/components/auth/user-profile'
 import { DailyMusic } from '@/components/home/daily-music'
 import { JourneyAtmosphere } from '@/components/home/journey-atmosphere'
+import { NoteBurst } from '@/components/concert/note-burst'
 import { PracticeLoop } from '@/components/home/practice-loop'
 
 interface PortalEntry {
@@ -41,6 +42,12 @@ function hotspotStyle([left, top, width, height]: PortalEntry['box']): CSSProper
   return { left: `${left}%`, top: `${top}%`, width: `${width}%`, height: `${height}%` }
 }
 
+function PianoKeys() {
+  return <span className="journey-keys" aria-hidden="true">
+    {Array.from({ length: 7 }, (_, index) => <i key={index} style={{ '--key-delay': `${index * 55}ms` } as CSSProperties} />)}
+  </span>
+}
+
 export default function LandingPage() {
   const { user, loading, teacherPending, logout } = useUser()
   const router = useRouter()
@@ -50,17 +57,21 @@ export default function LandingPage() {
   const [destination, setDestination] = useState('/practice')
   const [error, setError] = useState('')
   const [loginAttempt, setLoginAttempt] = useState(0)
-  const [motionPaused, setMotionPaused] = useState(false)
+  const [motionState, setMotionState] = useState<'running' | 'paused' | 'reduced'>('running')
+  const motionPaused = motionState !== 'running'
   const pageRef = useRef<HTMLElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
   const directEntryHandled = useRef(false)
 
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)')
-    setMotionPaused(preference.matches)
-    const changed = (event: MediaQueryListEvent) => setMotionPaused(event.matches)
-    preference.addEventListener('change', changed)
-    return () => preference.removeEventListener('change', changed)
+    const syncMotion = () => {
+      if (preference.matches) setMotionState('reduced')
+      else setMotionState(document.documentElement.dataset.motion === 'paused' ? 'paused' : 'running')
+    }
+    syncMotion()
+    preference.addEventListener('change', syncMotion)
+    return () => preference.removeEventListener('change', syncMotion)
   }, [])
 
   useEffect(() => {
@@ -129,6 +140,12 @@ export default function LandingPage() {
     else chooseIdentity(href)
   }
 
+  function toggleMotion() {
+    const next = motionPaused ? 'running' : 'paused'
+    document.documentElement.dataset.motion = next
+    setMotionState(next)
+  }
+
   function openAssistant() {
     if (loading) return
     if (user?.role === 'student') openCourseAssistant()
@@ -163,8 +180,10 @@ export default function LandingPage() {
           {ENTRIES.map((entry, index) => (
             <button key={entry.label} className={`journey-hotspot journey-module${entry.box[2] > 15 ? ' journey-module-wide' : ''}`} style={{ ...hotspotStyle(entry.box), '--float-delay': `${-index * 1.2}s` } as CSSProperties} aria-label={entry.label} title={`${entry.label} · ${entry.detail}`} onClick={() => navigate(entry.href)}>
               <span className="journey-module-visual">
-                <span className="journey-medallion" aria-hidden="true">
+                <span className="journey-medallion journey-burst-icon" aria-hidden="true">
                   <svg viewBox={entry.artwork.map((value, axis) => value * (axis % 2 === 0 ? 38.4 : 21.6)).join(' ')}><image href={MODULE_ARTWORK} width={3840} height={2160} /></svg>
+                  <PianoKeys />
+                  <NoteBurst />
                 </span>
                 <span className="journey-module-copy"><strong>{entry.label}</strong><small>{entry.detail}</small></span>
               </span>
@@ -172,7 +191,7 @@ export default function LandingPage() {
           ))}
           <button className="journey-hotspot journey-assistant" style={hotspotStyle([43.8, 51, 12.4, 33])} aria-label="AI助教" title="AI 助教 · 智能答疑与学习辅助" onClick={openAssistant}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <span className="journey-robot"><img src="/home/journey-robot.png" alt="" width={852} height={1049} /></span>
+            <span className="journey-robot journey-burst-icon"><img src="/home/journey-robot.png" alt="" width={852} height={1049} /><NoteBurst /></span>
             <span className="journey-module-copy"><strong>AI 助教</strong><small>智能答疑与学习辅助</small></span>
           </button>
           <button className="journey-hotspot journey-start" style={hotspotStyle([40.5, 89, 19.1, 8])} aria-label="开始弹奏吧！" onClick={() => navigate('/practice?tab=queue')}><span>开始弹奏吧！</span></button>
@@ -184,7 +203,7 @@ export default function LandingPage() {
         <Button variant="outline" onClick={() => enterRole('teacher')} disabled={loading}><GraduationCap className="size-4" />教师入口</Button>
       </nav>
       <div className="journey-account">
-        <span className="journey-account-caption"><span>以乐会友 · 以琴知音</span><Button className="journey-motion-toggle" variant="ghost" size="sm" aria-pressed={motionPaused} onClick={() => setMotionPaused(value => !value)}>{motionPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}{motionPaused ? '开启动效' : '暂停动效'}</Button></span>
+        <span className="journey-account-caption"><span>以乐会友 · 以琴知音</span><Button className="journey-motion-toggle" variant="ghost" size="sm" aria-pressed={motionPaused} disabled={motionState === 'reduced'} onClick={toggleMotion}>{motionPaused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}{motionState === 'reduced' ? '系统已减少动效' : motionPaused ? '开启动效' : '暂停动效'}</Button></span>
         <div className="ml-auto flex min-w-0 items-center gap-1">
           {user && <UserProfile user={user}><Button variant="ghost" size="sm" className="shrink-0 px-1.5 text-xs sm:px-3 sm:text-sm"><UserRound className="size-4" />我的资料</Button></UserProfile>}
           <Button variant="ghost" size="sm" className="min-w-0 px-1.5 text-xs sm:px-3 sm:text-sm" onClick={() => user ? void leave() : chooseIdentity('/practice')} disabled={loading}>
@@ -197,8 +216,8 @@ export default function LandingPage() {
       <section className="journey-mobile-menu" aria-label="功能快捷入口">
         <div className="mb-5"><h2 className="font-serif text-2xl text-primary">开启你的音乐之旅</h2><p className="mt-2 text-sm text-muted-foreground">每一次练习，都让音乐更近一步。</p></div>
         <div className="journey-quick-links grid grid-cols-2 gap-3">
-          {ENTRIES.map((entry) => <button key={entry.label} onClick={() => navigate(entry.href)} className="rounded-xl border border-primary/20 bg-card p-4 text-left transition hover:border-primary/50"><entry.icon className="mb-3 size-6 text-primary" /><span className="block text-sm font-medium">{entry.label}</span><span className="mt-1 block text-xs text-muted-foreground">{entry.detail}</span></button>)}
-          <button onClick={openAssistant} className="rounded-xl border border-primary/20 bg-card p-4 text-left"><Sparkles className="mb-3 size-6 text-primary" /><span className="block text-sm font-medium">AI 助教</span><span className="mt-1 block text-xs text-muted-foreground">智能答疑与学习辅助</span></button>
+          {ENTRIES.map((entry) => <button key={entry.label} onClick={() => navigate(entry.href)} className="relative rounded-xl border border-primary/20 bg-card p-4 text-left transition hover:border-primary/50"><span className="journey-burst-icon mb-3 block size-6 text-primary"><entry.icon /><NoteBurst /></span><PianoKeys /><span className="block text-sm font-medium">{entry.label}</span><span className="mt-1 block text-xs text-muted-foreground">{entry.detail}</span></button>)}
+          <button onClick={openAssistant} className="rounded-xl border border-primary/20 bg-card p-4 text-left"><span className="journey-burst-icon mb-3 block size-6 text-primary"><Sparkles /><NoteBurst /></span><span className="block text-sm font-medium">AI 助教</span><span className="mt-1 block text-xs text-muted-foreground">智能答疑与学习辅助</span></button>
         </div>
         <Button className="mt-5 w-full" onClick={() => navigate('/practice?tab=queue')}><Music className="size-4" />开始弹奏吧！</Button>
       </section>
