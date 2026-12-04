@@ -10,11 +10,11 @@ preview_enable = "enabled"
 
 [dev]
 build = ["bash", "scripts/build.sh"]
-run = ["bash", "scripts/dev.sh"]
+run = ["env", "ZHIYIN_FILE_STORAGE=coze", "bash", "scripts/dev.sh"]
 
 [deploy]
 build = ["bash", "scripts/build.sh"]
-run = ["bash", "scripts/start.sh"]
+run = ["env", "ZHIYIN_FILE_STORAGE=coze", "bash", "scripts/start.sh"]
 
 [deploy.profile]
 kind = "service"

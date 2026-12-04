@@ -95,12 +95,12 @@ test('拒绝缺失、篡改、过期签名和路径穿越，未上传的文件�
   })
 })
 
-test('没有云密钥时，琴谱、录音和提交材料均可续签本地文件链接', async () => {
+test('没有 Coze 对象存储配置时，琴谱、录音和提交材料均可续签本地文件链接', async () => {
   await withDirectory(async () => {
-    const key = process.env.CODER_CODING_API_KEY
-    const base = process.env.CODER_CODING_BASE_URL
-    delete process.env.CODER_CODING_API_KEY
-    delete process.env.CODER_CODING_BASE_URL
+    const bucket = process.env.COZE_BUCKET_NAME
+    const endpoint = process.env.COZE_BUCKET_ENDPOINT_URL
+    delete process.env.COZE_BUCKET_NAME
+    delete process.env.COZE_BUCKET_ENDPOINT_URL
     try {
       const { fileId } = await saveLocalFile(Buffer.from('saved-content'), '练习录音.webm', 'audio/webm')
       assert.match((await getTeachingFileUrl(fileId)).url, /^\/api\/files\//)
@@ -111,8 +111,8 @@ test('没有云密钥时，琴谱、录音和提交材料均可续签本地文�
       assert.match(submission.video_url!, /^\/api\/files\//)
       assert.match(submission.practice_records!.audio_url!, /^\/api\/files\//)
     } finally {
-      if (key === undefined) delete process.env.CODER_CODING_API_KEY; else process.env.CODER_CODING_API_KEY = key
-      if (base === undefined) delete process.env.CODER_CODING_BASE_URL; else process.env.CODER_CODING_BASE_URL = base
+      if (bucket === undefined) delete process.env.COZE_BUCKET_NAME; else process.env.COZE_BUCKET_NAME = bucket
+      if (endpoint === undefined) delete process.env.COZE_BUCKET_ENDPOINT_URL; else process.env.COZE_BUCKET_ENDPOINT_URL = endpoint
     }
   })
 })

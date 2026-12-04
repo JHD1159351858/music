@@ -1,5 +1,5 @@
-import { StorageClient } from 'coder-coding-dev-sdk'
 import { ApiError, dbCheck, type TeachingClient } from './teaching-server'
+import { deleteCozeFile, getCozeFileUrl } from './coze-files'
 import { deleteLocalFile, getLocalFileUrl, LocalFileError } from './local-files'
 import { getScorePages, scorePageFileIds, type ScoreFiles } from './score-pages'
 
@@ -9,14 +9,6 @@ interface SubmissionFiles extends PracticeFile {
   video_file_id?: string | null
   video_url?: string | null
   practice_records?: PracticeFile | null
-}
-
-export function teachingStorage(): StorageClient {
-  if (!process.env.CODER_CODING_API_KEY?.trim() || !process.env.CODER_CODING_BASE_URL?.trim()) {
-    throw new ApiError('尚未配置对象存储，请设置 CODER_CODING_API_KEY 与 CODER_CODING_BASE_URL 后重试', 503)
-  }
-  try { return new StorageClient() }
-  catch { throw new ApiError('对象存储配置无效，请检查服务地址与密钥配置', 503) }
 }
 
 export async function removeUnusedTeachingFile(supabase: TeachingClient, fileId: string): Promise<boolean> {
@@ -32,10 +24,8 @@ export async function removeUnusedTeachingFile(supabase: TeachingClient, fileId:
   for (const reference of references) dbCheck(reference.error)
   if (references.some(reference => reference.data?.length)) return false
   if (fileId.startsWith('local:')) { await deleteLocalFile(fileId); return true }
-  try {
-    const deleted = await teachingStorage().deleteFile({ fileId })
-    if (!deleted) throw new Error('Delete failed')
-  } catch { throw new ApiError('记录已删除，但存储文件清理失败，请联系教师处理', 502) }
+  if (!fileId.startsWith('coze:')) return false
+  await deleteCozeFile(fileId)
   return true
 }
 
@@ -44,12 +34,8 @@ export async function getTeachingFileUrl(fileId: string): Promise<{ fileId: stri
     try { return await getLocalFileUrl(fileId) }
     catch (error: unknown) { throw new ApiError(error instanceof LocalFileError ? error.message : '本地文件链接续签失败', error instanceof LocalFileError ? error.status : 500) }
   }
-  const storage = teachingStorage()
-  try {
-    const file = await storage.getFile({ fileId, expiresInSeconds: 86400 * 7 })
-    if (!file.url) throw new Error('Missing file URL')
-    return { fileId, url: file.url, expiresAt: file.expiresAt }
-  } catch { throw new ApiError('文件链接续签失败，请稍后重试', 502) }
+  if (fileId.startsWith('coze:')) return getCozeFileUrl(fileId)
+  throw new ApiError('这份旧附件还没有迁入扣子对象存储，请重新上传原文件', 410)
 }
 
 async function signedUrls(fileIds: (string | null | undefined)[], allowMissing = false): Promise<Map<string, string>> {
@@ -64,7 +50,7 @@ async function signedUrls(fileIds: (string | null | undefined)[], allowMissing =
         const file = await getTeachingFileUrl(fileId)
         urls.set(fileId, file.url)
       } catch (error: unknown) {
-        if (!allowMissing) throw error
+        if (!allowMissing && !(error instanceof ApiError && error.status === 410)) throw error
         urls.set(fileId, '')
       }
     }

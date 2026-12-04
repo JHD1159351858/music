@@ -4,6 +4,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { AUTH_SESSION_COOKIE, signAuthToken } from '@/lib/auth-session'
+import { uploadCozeFile } from '@/lib/coze-files'
+import { mockCozeBucket } from '@/test/coze-storage-fixture'
 import { createLocalDatabaseClient } from '@/lib/local-database'
 import { deleteLocalFile, getLocalFileUrl, localFileMetadata, saveLocalFile, serveLocalFile } from '@/lib/local-files'
 import { createScoreUploadReceipt } from '@/lib/score-upload-receipt'
@@ -12,7 +14,7 @@ import { GET as readScore, PATCH as editScore, DELETE as deleteScore } from './[
 import { GET as listPractice } from '../practice-list/route'
 import { POST as savePractice } from '../practice/route'
 import { DELETE as deletePractice } from '../practice/[id]/route'
-import { GET as renewFile } from '../upload/route'
+import { GET as renewFile, POST as uploadFile } from '../upload/route'
 import { GET as downloadFile } from '../files/[id]/route'
 import { assignedScore } from '@/lib/teaching-server'
 import { createSupabaseServer } from '@/lib/supabase-server'
@@ -22,7 +24,7 @@ import type { ScorePage, TeachingScore } from '@/lib/teaching-types'
 const teacher = 't0000000-0000-0000-0000-000000000001'
 const student = 's0000000-0000-0000-0000-000000000001'
 const other = 's0000000-0000-0000-0000-000000000002'
-const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET', 'ZHIYIN_STUDENT_TEST_MODE', 'CODER_CODING_API_KEY', 'CODER_CODING_BASE_URL'] as const
+const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET', 'ZHIYIN_STUDENT_TEST_MODE', 'ZHIYIN_FILE_STORAGE', 'COZE_BUCKET_ENDPOINT_URL', 'COZE_BUCKET_NAME'] as const
 let original: Record<string, string | undefined>
 let directory: string
 beforeEach(async () => {
@@ -116,7 +118,7 @@ test('cover downloads obey the associated score class, publication and private-o
   assert.equal((await downloadFile(await request(privateUrl.url, other), context(privateCover.fileId.slice(6)))).status, 404)
 })
 
-test('score covers reject foreign files, private recordings, fake raster bytes and general remote receipts', async () => {
+test('score covers reject foreign files, private recordings, fake raster bytes and general remote receipts', async t => {
   createLocalDatabaseClient()
   const base = scoreBody([await pageFile(student)])
   const foreign = await coverFile(other)
@@ -125,17 +127,56 @@ test('score covers reject foreign files, private recordings, fake raster bytes a
   for (const file of [foreign, audio, fake]) {
     assert.ok((await createScore(await request('/api/scores', student, { ...base, cover_file_id: file.fileId }))).status >= 400)
   }
-  const remote = 'remote-score-cover'
+  const bucket = await mockCozeBucket(t)
+  const remote = await uploadCozeFile(coverPng, '封面.png', 'image/png', student)
   const generalReceipt = createScoreUploadReceipt({ fileId: remote, ownerId: student, fileType: 'image/png' })
   assert.equal((await createScore(await request('/api/scores', student, { ...base, cover_file_id: remote, cover_receipt: generalReceipt }))).status, 403)
-  delete process.env.CODER_CODING_API_KEY
-  delete process.env.CODER_CODING_BASE_URL
+  bucket.files.delete(remote.slice(5))
   const receipt = createScoreUploadReceipt({ fileId: remote, ownerId: student, fileType: 'image/png', purpose: 'score-cover' })
   const valid = await createScore(await request('/api/scores', student, { ...base, cover_file_id: remote, cover_receipt: receipt }))
   assert.equal(valid.status, 201, await valid.clone().text())
   const saved = await valid.json() as TeachingScore
   assert.equal(saved.cover_file_id, remote)
   assert.equal(saved.cover_url, null)
+})
+
+test('Coze deployment saves a personal PDF page in the bucket and queue, even with a local database', async t => {
+  createLocalDatabaseClient()
+  const bucket = await mockCozeBucket(t)
+  const endpoint = process.env.COZE_BUCKET_ENDPOINT_URL
+  const bucketName = process.env.COZE_BUCKET_NAME
+  process.env.ZHIYIN_FILE_STORAGE = 'coze'
+  delete process.env.COZE_BUCKET_ENDPOINT_URL
+  delete process.env.COZE_BUCKET_NAME
+  const uploadPage = async () => {
+    const form = new FormData()
+    form.set('user_id', student)
+    form.set('file', new File([Uint8Array.from(coverPng)], '练习曲-第1页.png', { type: 'image/png' }))
+    const { headers } = await request('/api/upload', student)
+    return uploadFile(new Request('http://localhost/api/upload', { method: 'POST', headers, body: form }))
+  }
+  const unavailable = await uploadPage()
+  assert.equal(unavailable.status, 503, await unavailable.clone().text())
+  process.env.COZE_BUCKET_ENDPOINT_URL = endpoint
+  process.env.COZE_BUCKET_NAME = bucketName
+  const uploaded = await uploadPage()
+  assert.equal(uploaded.status, 200, await uploaded.clone().text())
+  const { fileId, url, type, name, receipt } = await uploaded.json()
+  assert.match(fileId, /^coze:/)
+  assert.deepEqual(bucket.files.get(fileId.slice(5)), coverPng)
+  const saved = await createScore(await request('/api/scores', student, scoreBody([
+    { file_id: fileId, file_name: name, file_type: type, image_url: url, upload_receipt: receipt },
+  ])))
+  assert.equal(saved.status, 201, await saved.clone().text())
+  const score = await saved.json() as TeachingScore
+  const queue = await listPractice(await request('/api/practice-list', student))
+  const queued = (await queue.json() as TeachingScore[]).find(row => row.id === score.id)
+  assert.equal(queued?.pages?.[0].image_url, `https://signed.invalid/${fileId.slice(5)}`)
+  const path = `/api/upload?file_id=${encodeURIComponent(fileId)}`
+  assert.equal((await renewFile(await request(path, student))).status, 200)
+  assert.equal((await renewFile(await request(path, other))).status, 404)
+  assert.equal((await deleteScore(await request(`/api/scores/${score.id}`, student), context(score.id))).status, 200)
+  assert.equal(bucket.files.size, 0)
 })
 
 test('cover replacement preserves shared references, omitted fields stay unchanged and missing covers never hide scores', async () => {

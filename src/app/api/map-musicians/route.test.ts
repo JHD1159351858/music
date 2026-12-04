@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { mkdirSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { AUTH_SESSION_COOKIE, signAuthToken } from '@/lib/auth-session'
 import { CHINA_COMPOSERS, EUROPE_COMPOSERS } from '@/lib/composers'
+import { uploadCozeFile } from '@/lib/coze-files'
+import { mockCozeBucket } from '@/test/coze-storage-fixture'
 import { createLocalDatabaseClient } from '@/lib/local-database'
 import { deleteLocalFile, getLocalFileUrl, localFileMetadata, saveLocalFile } from '@/lib/local-files'
 import { CHINA_MAP_REVISION, WESTERN_MAP_REVISION, type MapMusician } from '@/lib/map-musician-types'
@@ -23,7 +22,7 @@ import { GET, POST } from './route'
 const teacher = 't0000000-0000-0000-0000-000000000001'
 const student = 's0000000-0000-0000-0000-000000000001'
 const otherTeacher = 't0000000-0000-0000-0000-000000000002'
-const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET', 'CODER_CODING_API_KEY', 'CODER_CODING_BASE_URL'] as const
+const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET'] as const
 let original: Record<string, string | undefined>
 let directory: string
 beforeEach(async () => {
@@ -197,10 +196,11 @@ test('avatar ownership, trusted raster MIME and shared-reference cleanup protect
   assert.equal((await download(privateFile.fileId, otherTeacher)).status, 200)
 })
 
-test('remote avatars require the actor receipt and raster MIME, while an owned existing avatar can be retained', async () => {
+test('Coze avatars require the actor receipt and raster MIME, while an owned existing avatar can be retained', async t => {
   const db = createSupabaseServer()
   const user = { id: teacher, nickname: '教师', role: 'teacher' as const, class_name: null }
-  const target = 'remote-avatar'
+  await mockCozeBucket(t)
+  const target = await uploadCozeFile(Buffer.from('avatar'), 'avatar.png', 'image/png', teacher)
   const denied = (error: unknown) => error instanceof ApiError && error.status >= 400
   await assert.rejects(validateMapAvatar(db, user, target), denied)
   await assert.rejects(validateMapAvatar(db, user, target, createScoreUploadReceipt({ fileId: target, ownerId: teacher, fileType: 'image/png' })), denied)
@@ -226,32 +226,23 @@ test('missing local avatar does not hide any musician or builtin from the map li
   assert.ok(rows.filter(row => row.origin === 'custom').every(row => row.avatar === ''))
 })
 
-test('remote signing errors are cached per file and fall back to initials while other portraits remain available', async () => {
-  const calls: string[] = []
-  const server = createServer((request, response) => {
-    const fileId = new URL(request.url ?? '/', 'http://127.0.0.1').searchParams.get('fileId') ?? ''
-    calls.push(fileId)
-    response.setHeader('content-type', 'application/json')
-    response.end(JSON.stringify(fileId === 'missing-remote-avatar' ? { code: 404, message: 'missing' } : { code: 200, data: { fileId, url: 'https://signed.invalid/available-avatar', expiresAt: '2026-12-01T00:00:00Z' } }))
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  process.env.CODER_CODING_API_KEY = 'isolated-avatar-signing-test'
-  process.env.CODER_CODING_BASE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
-  try {
-    const db = createLocalDatabaseClient()
-    for (const [id, fileId] of [['remote-one', 'missing-remote-avatar'], ['remote-two', 'missing-remote-avatar'], ['remote-three', 'available-avatar']]) {
-      assert.equal((await db.from('map_musicians').insert({ ...draft(), id, avatar_file_id: fileId, teacher_id: teacher })).error, null)
-    }
-    const response = await GET(await request('/api/map-musicians', student))
-    assert.equal(response.status, 200, await response.clone().text())
-    const rows = await response.json() as MapMusician[]
-    assert.equal(rows.find(row => row.id === 'remote-one')?.avatar, '')
-    assert.equal(rows.find(row => row.id === 'remote-two')?.avatar, '')
-    assert.equal(rows.find(row => row.id === 'remote-three')?.avatar, 'https://signed.invalid/available-avatar')
-    assert.equal(rows.filter(row => row.origin === 'builtin').length, CHINA_COMPOSERS.length + EUROPE_COMPOSERS.length)
-    assert.equal(calls.filter(fileId => fileId === 'missing-remote-avatar').length, 1)
-  } finally { await new Promise<void>(resolve => server.close(() => resolve())) }
+test('Coze signing errors are cached per file and fall back to initials while other portraits remain available', async t => {
+  const bucket = await mockCozeBucket(t)
+  const missing = await uploadCozeFile(Buffer.from('portrait'), 'missing.png', 'image/png', teacher)
+  const available = await uploadCozeFile(Buffer.from('portrait'), 'available.png', 'image/png', teacher)
+  bucket.files.delete(missing.slice(5))
+  const db = createLocalDatabaseClient()
+  for (const [id, fileId] of [['remote-one', missing], ['remote-two', missing], ['remote-three', available]]) {
+    assert.equal((await db.from('map_musicians').insert({ ...draft(), id, avatar_file_id: fileId, teacher_id: teacher })).error, null)
+  }
+  const response = await GET(await request('/api/map-musicians', student))
+  assert.equal(response.status, 200, await response.clone().text())
+  const rows = await response.json() as MapMusician[]
+  assert.equal(rows.find(row => row.id === 'remote-one')?.avatar, '')
+  assert.equal(rows.find(row => row.id === 'remote-two')?.avatar, '')
+  assert.equal(rows.find(row => row.id === 'remote-three')?.avatar, `https://signed.invalid/${available.slice(5)}`)
+  assert.equal(rows.filter(row => row.origin === 'builtin').length, CHINA_COMPOSERS.length + EUROPE_COMPOSERS.length)
+  assert.equal(bucket.signatures.filter(key => key === missing.slice(5)).length, 1)
 })
 
 test('a committed avatar replacement returns success with a cleanup warning instead of inviting a repeated write', async () => {

@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server'
 import { actor, apiRoute, ApiError, canAccessTeachingFile, dbCheck, readJson, teacher } from '@/lib/teaching-server'
-import { getTeachingFileUrl, removeUnusedTeachingFile, teachingStorage } from '@/lib/teaching-files'
+import { getTeachingFileUrl, removeUnusedTeachingFile } from '@/lib/teaching-files'
+import { deleteCozeFile, getCozeFileUrl, uploadCozeFile } from '@/lib/coze-files'
 import { saveLocalFile } from '@/lib/local-files'
-import { useLocalData as localDataEnabled } from '@/lib/storage-mode'
+import { cozeFilesEnabled } from '@/lib/storage-mode'
 import { createScoreUploadReceipt, verifyScoreUploadReceipt } from '@/lib/score-upload-receipt'
 import { rasterImageType } from '@/lib/raster-image'
 
@@ -29,18 +30,18 @@ export async function POST(request: Request) {
     const name = file.name.replace(/[\\/]/g, '_')
     const content = Buffer.from(await file.arrayBuffer())
     if (purpose && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)
-    if (localDataEnabled()) {
+    if (!cozeFilesEnabled()) {
       const uploaded = await saveLocalFile(content, name, type, user.id)
       return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(purpose === 'score-cover' ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: user.id, fileType: type, purpose }) } : {}) })
     }
-    const storage = teachingStorage()
-    let fileId: string
+    const fileId = await uploadCozeFile(content, name, type, user.id)
     try {
-      const uploaded = await storage.uploadFile({ fileContent: content, fileName: `${Date.now()}_${name}`, contentType: type })
-      fileId = uploaded.fileId
-    } catch { throw new ApiError('文件上传失败，请稍后重试', 502) }
-    const access = await getTeachingFileUrl(fileId)
-    return NextResponse.json({ ...access, name, type, receipt: createScoreUploadReceipt({ fileId, ownerId: user.id, fileType: type, purpose }) })
+      const access = await getCozeFileUrl(fileId)
+      return NextResponse.json({ ...access, name, type, receipt: createScoreUploadReceipt({ fileId, ownerId: user.id, fileType: type, purpose }) })
+    } catch (error) {
+      await deleteCozeFile(fileId).catch(() => {})
+      throw error
+    }
   })
 }
 
