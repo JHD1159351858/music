@@ -58,8 +58,13 @@ const eslintConfig = defineConfig([
     // Build artifacts:
     'server.js',
     'dist/**',
-    // Script files (CommonJS):
+    // Self-contained python (build-time download, optional music21 parser):
+    '.python-runtime/**',
+    '.python-packages/**',
+    // Script files (CommonJS / helper smoke & seed tools):
     'scripts/**/*.js',
+    'scripts/**/*.mjs',
+    'scripts/testing/**',
   ]),
 ]);
 

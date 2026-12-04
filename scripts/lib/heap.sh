@@ -91,12 +91,16 @@ compute_heap_mb() {
       cap=9999
       ;;
     build)
-      # NODE_OPTIONS 被主进程与每个 worker 各自继承，必须按 (1+worker数) 分摊，否则总量击穿配额
+      # NODE_OPTIONS 被主进程与每个 worker 各自继承，必须按 (1+worker数) 分摊，否则总量击穿配额。
+      # 单堆占比从 avail*50% 提高到 hard_cap*85%：hard_cap 已扣除系统余量（12%，留给 Turbopack
+      # 原生内存），实测 Next.js 16 的 TypeScript 类型检查/页面收集阶段堆需求高（512MB OOM、
+      # 700MB 可过），旧值在 2GB 容器下只能分到 512MB/进程导致构建必挂；新值在 2GB 容器下约 766MB，
+      # 总量仍 ≤ hard_cap，且受 cap（=budget）封顶，多进程不会击穿配额。
       local procs budget
       procs=$(( $(read_build_cpus) + 1 ))
       budget=$(( hard_cap / procs ))
       (( budget < 256 )) && budget=256
-      target=$(( avail * 50 / 100 / procs ))
+      target=$(( hard_cap * 85 / 100 / procs ))
       floor=512
       cap=$budget
       ;;

@@ -54,7 +54,14 @@ M21_START=$(date +%s)
 echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
 (
   set +e
-  echo "[music21] installing isolated parser (best-effort)..."
+  echo "[music21] checking isolated parser..."
+  # 解析环境（.python-runtime + .python-packages）作为项目文件随仓库携带时直接复用，
+  # 构建/部署不再依赖联网下载安装，秒过且不受下方 120s 硬时限影响。
+  if [[ -x .python-runtime/python/bin/python3 ]] && PYTHONPATH=.python-packages .python-runtime/python/bin/python3 -c 'import music21' >/dev/null 2>&1; then
+    echo "[music21] OK: 复用项目内已携带的解析环境"
+    exit 0
+  fi
+  echo "[music21] 项目内未携带可用解析环境，回退到在线安装（best-effort）..."
   REQUIRE=scripts/music21/requirements.txt
   # 整块 120s 硬时限：这是最佳努力增强，绝不能拖垮 20 分钟构建预算
   M21_DEADLINE=$(( SECONDS + 120 ))
