@@ -15,7 +15,7 @@
 - LLM：`coder-coding-dev-sdk` LLMClient，对话统一走 `/api/chat`（SSE 流式），前端用 `src/components/chat-panel.tsx`（Reader 逐块渲染）
 - 文件：录音、谱图、头像与视频统一走 `/api/upload`。扣子预览和部署使用项目绑定的 Coze 对象存储，数据库保留 `coze:` 文件编号。独立本机开发可使用 `data/uploads` 与 `local:` 文件编号。
 - 琴谱上传（`src/components/practice/score-editor.tsx`）：**选文件后即后台预上传谱页**（`uploadPage`/`inFlightUploads` 防重复，状态区显示"正在预上传 N / M 页"），保存时 `uploadScorePages` 直接复用 `page.uploaded` 不再串行等待；未保存关闭/移除时由 `pageCleanup`（与 `coverCleanup` 同机制）调用 DELETE 清理孤儿文件。`/api/upload` 的 POST `purpose` 支持 `map-avatar | score-cover | score-page`（`score-page` 放行 PDF 不做栅格校验），DELETE 校验 `score-cover`/`score-page` receipt 且未关联 scores（`cover_file_id` / `pages` jsonb）才删除。
-- music21 解析环境：`.venv-music21/`（Python venv，`eslint.config.mjs` 已忽略）由 `.python-runtime/python/bin/python3` 创建，需 `music21` + `defusedxml`（否则 analyze.py 报"解析环境未安装完整"）；测试前确认环境存在。
+- music21 解析环境：运行时按 `ZHIYIN_MUSIC21_PYTHON` → `.venv-music21` → `.python-runtime/python/bin/python3`（配 `PYTHONPATH=.python-packages`）→ 系统 python3 顺序自动选解释器（`src/lib/music21-analysis.ts` 的 `resolveMusic21Python`）。build.sh 在 next build 后 best-effort 安装（自包含 `.python-runtime` + `pip --target .python-packages`，全部失败才退 venv）；需 `music21` + `defusedxml`（否则 analyze.py 报"解析环境未安装完整"）；本地测试前确认解析环境可用。
 - 设计：深色音乐厅风格，规则见 `DESIGN.md`；只用语义主题变量，禁硬编码颜色
 
 ### 版本技术栈

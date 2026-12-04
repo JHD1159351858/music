@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { test } from 'node:test'
-import { analyzeMusicXml, readMusicXmlUpload } from './music21-analysis'
+import { analyzeMusicXml, readMusicXmlUpload, resolveMusic21Python } from './music21-analysis'
 import { getScorePitchClasses } from './score-pitch-classes'
 
 export const simpleMusicXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -69,5 +72,37 @@ test('invalid XML is rejected and a missing Python runtime has a recoverable ser
   } finally {
     if (previous === undefined) delete process.env.ZHIYIN_MUSIC21_PYTHON
     else process.env.ZHIYIN_MUSIC21_PYTHON = previous
+  }
+})
+
+test('interpreter resolution prefers explicit env, then bundled standalone Python, then system python', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'zhiyin-m21-root-'))
+  try {
+    const standaloneDir = path.join(root, '.python-runtime', 'python', 'bin')
+    mkdirSync(standaloneDir, { recursive: true })
+    writeFileSync(path.join(standaloneDir, 'python3'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const previous = process.env.ZHIYIN_MUSIC21_PYTHON
+    process.env.ZHIYIN_MUSIC21_PYTHON = '/custom/python'
+    try {
+      assert.deepEqual(resolveMusic21Python(root), { python: '/custom/python' })
+    } finally {
+      if (previous === undefined) delete process.env.ZHIYIN_MUSIC21_PYTHON
+      else process.env.ZHIYIN_MUSIC21_PYTHON = previous
+    }
+    const withStandalone = resolveMusic21Python(root)
+    assert.equal(withStandalone.python, path.join(root, '.python-runtime', 'python', 'bin', 'python3'))
+    assert.equal(withStandalone.pythonPath, path.join(root, '.python-packages'))
+    const venvDir = path.join(root, '.venv-music21', 'bin')
+    mkdirSync(venvDir, { recursive: true })
+    writeFileSync(path.join(venvDir, 'python'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    const withVenv = resolveMusic21Python(root)
+    assert.equal(withVenv.python, path.join(venvDir, 'python'))
+    assert.equal(withVenv.pythonPath, undefined)
+    const empty = mkdtempSync(path.join(tmpdir(), 'zhiyin-m21-empty-'))
+    const fallback = resolveMusic21Python(empty)
+    assert.equal(fallback.python, process.platform === 'win32' ? 'python' : 'python3')
+    assert.equal(fallback.pythonPath, undefined)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
   }
 })

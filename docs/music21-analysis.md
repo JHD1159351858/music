@@ -37,13 +37,19 @@ pnpm exec next dev -p 5000
 
 也可用 `uv venv --python 3.12 .venv-music21`，再用 `uv pip install --python .venv-music21/Scripts/python.exe -r scripts/music21/requirements.txt` 安装。支持 Python 3.11 或更新版本。
 
-服务端优先使用 `ZHIYIN_MUSIC21_PYTHON` 指定的解释器，其次使用项目 `.venv-music21`，最后尝试系统 `python`（Windows）或 `python3`（Linux）。需要覆盖时在服务端环境设置真实路径，不放进公开前端变量。
+服务端按以下顺序解析 Python 解释器，无需手动配置即可覆盖本机与平台部署：
+1. `ZHIYIN_MUSIC21_PYTHON` 指定的真实解释器路径；
+2. 项目内 `.venv-music21`（本地开发常用）；
+3. 项目内 `.python-runtime/python/bin/python3`（platform部署产物，自动把 `.python-packages` 挂到 `PYTHONPATH`）；
+4. 系统 `python`（Windows）或 `python3`（Linux）。
+
+只有第 1 项不能自动补齐依赖；使用 2~4 项时若依赖缺失会以 503 提示按本节补装。
 
 ## Linux / 平台部署
 
-运行镜像需要 Node/pnpm 与 Python >=3.11，并具备 venv、pip 和依赖下载能力。在平台构建环境设置 `ZHIYIN_INSTALL_MUSIC21=true` 后，原 `scripts/build.sh` 会在项目 `.venv-music21` 安装固定的 Python 依赖；构建和启动使用同一个项目目录。
+运行镜像需要 Node/pnpm 与 Python >=3.11，并具备 venv、pip 和依赖下载能力。`scripts/build.sh` 会在 `next build` 完成后自动尝试在项目内安装 music21 解析环境（best-effort，失败只告警、不中断构建）：优先下载 python-build-standalone 自包含解释器到 `.python-runtime/` 并把固定依赖装到 `.python-packages/`（`pip --target`），全部源失败时回退到系统 `python3` 的 `.venv-music21` venv 方案。构建和启动使用同一个项目目录，运行时代码按上述顺序自动选中已有解释器。
 
-如果构建/运行分属不同镜像，必须把 `.venv-music21`、`scripts/music21/analyze.py` 及 Python 运行环境带到运行镜像，或在运行镜像重新安装依赖。不能只复制 `dist/` 或 `.next/`。venv 不能从 Windows 拷贝到 Linux 使用；部署机器要重新创建。
+如果构建/运行分属不同镜像，必须把解析环境（`.python-runtime/` + `.python-packages/` 或 `.venv-music21`）、`scripts/music21/analyze.py` 及 Python 运行环境带到运行镜像，或在运行镜像重新安装依赖。不能只复制 `dist/` 或 `.next/`。venv 不能从 Windows 拷贝到 Linux 使用；部署机器要重新创建。
 
 手动准备 Linux 环境的等价命令：
 
@@ -54,6 +60,8 @@ python3 -m venv .venv-music21
 pnpm build
 pnpm start
 ```
+
+平台部署推荐 build.sh 的自动方案：`.python-runtime/python/bin/python3`（自包含解释器）加 `pip --target .python-packages -r scripts/music21/requirements.txt`，运行时以 `PYTHONPATH=.python-packages` 挂载。手动等价命令见上文，构建和启动必须使用同一个项目目录。
 
 这里只做数据分析，不调用 MuseScore、LilyPond 或桌面程序，不需要安装它们。本机通过不代表平台运行镜像已具备 Python，部署后必须再上传示例验收。
 

@@ -32,6 +32,20 @@ export const music21ResultSchema = z.object({
 export type Music21Analysis = AnalysisResult & { music21: Music21Details }
 let activeParsers = 0
 
+export interface Music21Interpreter { python: string; pythonPath?: string }
+
+export function resolveMusic21Python(projectRoot: string = process.cwd()): Music21Interpreter {
+  const explicit = process.env.ZHIYIN_MUSIC21_PYTHON?.trim()
+  if (explicit) return { python: explicit }
+  const venv = path.join(projectRoot, '.venv-music21', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+  if (existsSync(venv)) return { python: venv }
+  const standalone = path.join(projectRoot, '.python-runtime', 'python', 'bin', 'python3')
+  if (process.platform !== 'win32' && existsSync(standalone)) {
+    return { python: standalone, pythonPath: path.join(projectRoot, '.python-packages') }
+  }
+  return { python: process.platform === 'win32' ? 'python' : 'python3' }
+}
+
 function validFile(name: string, size: number): void {
   if (!/\.(?:musicxml|mxl|xml)$/i.test(name)) throw new ApiError('请上传 MusicXML 文件（.musicxml、.mxl 或 .xml）', 415)
   if (!size) throw new ApiError('请选择非空的 MusicXML 文件')
@@ -73,9 +87,8 @@ export async function readMusicXmlUpload(request: Request): Promise<{ name: stri
 export async function analyzeMusicXml(content: Buffer, name: string): Promise<Music21Analysis> {
   validFile(name, content.byteLength)
   if (activeParsers >= 2) throw new ApiError('乐谱分析正忙，请稍后重试', 429)
-  const localPython = path.resolve(process.cwd(), '.venv-music21', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-  const python = process.env.ZHIYIN_MUSIC21_PYTHON?.trim() || (existsSync(localPython) ? localPython : process.platform === 'win32' ? 'python' : 'python3')
-  const parserEnvironment: NodeJS.ProcessEnv = { NODE_ENV: process.env.NODE_ENV, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1', MPLBACKEND: 'Agg' }
+  const { python, pythonPath } = resolveMusic21Python()
+  const parserEnvironment: NodeJS.ProcessEnv = { NODE_ENV: process.env.NODE_ENV, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1', MPLBACKEND: 'Agg', ...(pythonPath ? { PYTHONPATH: pythonPath } : {}) }
   for (const key of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'SYSTEMDRIVE']) {
     if (process.env[key] !== undefined) parserEnvironment[key] = process.env[key]
   }
