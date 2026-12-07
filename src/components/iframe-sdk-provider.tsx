@@ -1,16 +1,14 @@
 'use client';
 
-import { useEffect } from 'react';
-
-import '@/sdk/bind-error-sync';
-import { useIframeRouteSync } from '@/sdk/bind-route-sync';
+import Script from 'next/script';
+import { useSyncExternalStore } from 'react';
 
 declare global {
   interface Window {
     IframeErrorSync?: {
       child: {
         create: (options?: { debug?: boolean; reporters?: string }) => {
-          init: () => unknown;
+          init: () => Window['__errorBridge'];
         };
       };
     };
@@ -25,19 +23,31 @@ declare global {
   }
 }
 
+// Whether a document is embedded cannot change during its lifetime.
+const subscribe = () => () => {};
+const isEmbedded = () => window.self !== window.top;
+const serverSnapshot = () => false;
+
 export function IframeSdkProvider({ children }: { children: React.ReactNode }) {
-  useIframeRouteSync();
+  const embedded = useSyncExternalStore(subscribe, isEmbedded, serverSnapshot);
 
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    // 初始化 iframe-element-picker child；通过 CDN 加载，可能未就绪。
-    if (window.IframeElementPicker) {
-      window.IframeElementPicker.child.create({ debug: false }).init();
-    }
-  }, []);
-
-  return <>{children}</>;
+  return <>
+    {children}
+    {embedded && <>
+      <Script
+        src="https://robot.chaoxing.com/coder-sdk/iframe-route-sync/child.umd.js?v=1791442089423"
+        onLoad={() => window.IframeRouteSync?.child.create({ debug: false }).init()}
+      />
+      <Script
+        src="https://robot.chaoxing.com/coder-sdk/iframe-error-sync/child.umd.js?v=1791442089423"
+        onLoad={() => {
+          window.__errorBridge = window.IframeErrorSync?.child.create({ debug: false, reporters: 'auto' }).init();
+        }}
+      />
+      <Script
+        src="https://robot.chaoxing.com/coder-sdk/iframe-element-picker/child.umd.js?v=1791442089423"
+        onLoad={() => window.IframeElementPicker?.child.create({ debug: false }).init()}
+      />
+    </>}
+  </>;
 }

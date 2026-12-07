@@ -33,18 +33,30 @@ const PORTRAIT_OFFSETS = [
   { x: -36, y: -36 }, { x: 36, y: -36 }, { x: -36, y: 36 }, { x: 36, y: 36 },
 ]
 
-export function placeMapPortraits(points: MapPoint[], fitted: MapSize, zoom: number): MapPoint[] {
+// Tethered country groups often share a small part of the European overview.
+// Try closer positions first, including space beyond the immediately adjacent pins.
+const GROUP_OFFSETS = Array.from({ length: 27 }, (_, row) =>
+  Array.from({ length: 27 }, (_, col) => ({ x: (col - 13) * 16, y: (row - 13) * 16 })))
+  .flat().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
+
+export function placeMapPortraits(points: MapPoint[], fitted: MapSize, zoom: number, countryGroups = false): MapPoint[] {
   const centers: MapPoint[] = []
   const width = fitted.width * zoom
   const height = fitted.height * zoom
   return points.map(point => {
     const x = point.x / 100 * width
     const y = point.y / 100 * height
-    const offset = PORTRAIT_OFFSETS.find(({ x: dx, y: dy }) => {
+    let best = PORTRAIT_OFFSETS[0]
+    let bestClearance = 0
+    const offset = (countryGroups ? GROUP_OFFSETS : PORTRAIT_OFFSETS).find(({ x: dx, y: dy }) => {
       const center = { x: x + dx, y: y + dy }
       if ((dx || dy) && (center.x < 22 || center.y < 22 || center.x > width - 22 || center.y > height - 22)) return false
-      return centers.every(other => Math.hypot(center.x - other.x, center.y - other.y) >= 48)
-    }) ?? PORTRAIT_OFFSETS[0]
+      if (!countryGroups) return centers.every(other => Math.hypot(center.x - other.x, center.y - other.y) >= 48)
+      let clearance = Infinity
+      for (const other of centers) clearance = Math.min(clearance, (center.x - other.x) ** 2 + (center.y - other.y) ** 2)
+      if (clearance > bestClearance) { best = { x: dx, y: dy }; bestClearance = clearance }
+      return clearance >= 44 ** 2
+    }) ?? best
     centers.push({ x: x + offset.x, y: y + offset.y })
     return offset
   })

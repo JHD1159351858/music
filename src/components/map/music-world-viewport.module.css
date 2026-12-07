@@ -33,6 +33,10 @@
   pointer-events: none;
 }
 .countryShapes path[role='button'] { cursor: pointer; }
+.countryShapes path[data-populated='true'] {
+  fill: color-mix(in oklab, var(--primary) 21%, var(--card));
+  stroke: color-mix(in oklab, var(--primary) 70%, var(--card));
+}
 .countryShapes path[role='button']:is(:hover, :focus-visible, [data-selected='true']) {
   fill: color-mix(in oklab, var(--primary) 36%, var(--card));
   stroke: var(--primary);

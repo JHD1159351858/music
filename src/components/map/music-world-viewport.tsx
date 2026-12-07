@@ -7,6 +7,7 @@ import chinaMap from '../../../public/maps/china-countries.json'
 import { MusicMapViewport } from './music-map-viewport'
 import { MapPortraits } from './map-portraits'
 import { WesternCountriesMap } from './western-countries-map'
+import { hasMapPosition } from './world-map-math'
 import type { MapPoint } from './map-viewport-math'
 import styles from './music-world-viewport.module.css'
 
@@ -32,7 +33,7 @@ export function MusicWorldViewport({ mapKind, era, people, selectedId, onSelect,
   const previousMap = useRef(mapKind)
   const [turning, setTurning] = useState(false)
   const china = mapKind === 'china'
-  const portraits = people.filter(person => person.map_revision === CHINA_MAP_REVISION)
+  const portraits = people.filter(hasMapPosition).filter(person => person.map_revision === CHINA_MAP_REVISION)
 
   useEffect(() => {
     if (previousMap.current === mapKind) return

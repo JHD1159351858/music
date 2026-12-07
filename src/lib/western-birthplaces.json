@@ -1,0 +1,1866 @@
+{
+  "almanac-jacob-obrecht": {
+    "longitude": 3.72528,
+    "latitude": 51.05361,
+    "label": "根特",
+    "source": "https://www.wikidata.org/wiki/Q311629#P19",
+    "sourceTitle": "Wikidata · Jacob Obrecht 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1296#P625"
+  },
+  "almanac-clement-janequin": {
+    "longitude": 0.54528,
+    "latitude": 46.81694,
+    "label": "沙泰勒罗",
+    "source": "https://www.wikidata.org/wiki/Q71526#P19",
+    "sourceTitle": "Wikidata · Clément Janequin 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q205576#P625"
+  },
+  "almanac-johann-walter": {
+    "longitude": 11.5875,
+    "latitude": 50.80083,
+    "label": "卡拉",
+    "source": "https://www.wikidata.org/wiki/Q702924#P19",
+    "sourceTitle": "Wikidata · Johann Walter 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q550808#P625"
+  },
+  "almanac-cristobal-de-morales": {
+    "longitude": -5.995,
+    "latitude": 37.38861,
+    "label": "塞维利亚",
+    "source": "https://www.wikidata.org/wiki/Q360184#P19",
+    "sourceTitle": "Wikidata · Cristóbal de Morales 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q8717#P625"
+  },
+  "almanac-jacob-arcadelt": {
+    "longitude": 4.86667,
+    "latitude": 50.46667,
+    "label": "那慕尔",
+    "source": "https://www.wikidata.org/wiki/Q316402#P19",
+    "sourceTitle": "Wikidata · Jacques Arcadelt 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q134121#P625"
+  },
+  "almanac-hans-neusidler": {
+    "longitude": 17.10931,
+    "latitude": 48.1517,
+    "label": "布拉迪斯拉发",
+    "source": "https://www.wikidata.org/wiki/Q568255#P19",
+    "sourceTitle": "Wikidata · Hans Neusidler 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1780#P625"
+  },
+  "almanac-antonio-de-cabezon": {
+    "longitude": -4.17309,
+    "latitude": 42.30796,
+    "label": "卡斯特里略马塔胡迪奥斯",
+    "source": "https://www.wikidata.org/wiki/Q356953#P19",
+    "sourceTitle": "Wikidata · Antonio de Cabezahueca 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q976534#P625"
+  },
+  "almanac-andrea-gabrieli": {
+    "longitude": 12.33194,
+    "latitude": 45.43972,
+    "label": "威尼斯",
+    "source": "https://www.wikidata.org/wiki/Q217317#P19",
+    "sourceTitle": "Wikidata · Andrea Gabrieli 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q641#P625"
+  },
+  "almanac-gioseffe-zarlino": {
+    "longitude": 12.27854,
+    "latitude": 45.21891,
+    "label": "基奥贾",
+    "source": "https://www.wikidata.org/wiki/Q365805#P19",
+    "sourceTitle": "Wikidata · Gioseffo Zarlino 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q55416#P625"
+  },
+  "almanac-giovanni-pierluigi-da-palestrina": {
+    "longitude": 12.9,
+    "latitude": 41.83333,
+    "label": "帕莱斯特里纳",
+    "source": "https://www.wikidata.org/wiki/Q179277#P19",
+    "sourceTitle": "Wikidata · Giovanni Pierluigi da Palestrina 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q243133#P625"
+  },
+  "almanac-francisco-guerrero": {
+    "longitude": -5.995,
+    "latitude": 37.38861,
+    "label": "塞维利亚",
+    "source": "https://www.wikidata.org/wiki/Q470568#P19",
+    "sourceTitle": "Wikidata · Francisco Guerrero 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q8717#P625"
+  },
+  "almanac-orlande-de-lassus": {
+    "longitude": 3.9525,
+    "latitude": 50.45472,
+    "label": "蒙斯（比利时）",
+    "source": "https://www.deutsche-biographie.de/sfz48360.html?language=en",
+    "sourceTitle": "《德国人物传记》 · 拉索出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q83407#P625"
+  },
+  "almanac-claudio-merulo": {
+    "longitude": 10.78056,
+    "latitude": 44.77167,
+    "label": "科雷焦",
+    "source": "https://www.wikidata.org/wiki/Q380517#P19",
+    "sourceTitle": "Wikidata · Claudio Merulo 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q111176#P625"
+  },
+  "almanac-emilio-de-cavalieri": {
+    "longitude": 12.48278,
+    "latitude": 41.89306,
+    "label": "罗马",
+    "source": "https://www.wikidata.org/wiki/Q360436#P19",
+    "sourceTitle": "Wikidata · Emilio de' Cavalieri 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q220#P625"
+  },
+  "almanac-giulio-caccini": {
+    "longitude": 12.48278,
+    "latitude": 41.89306,
+    "label": "罗马",
+    "source": "https://www.wikidata.org/wiki/Q215308#P19",
+    "sourceTitle": "Wikidata · Giulio Caccini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q220#P625"
+  },
+  "almanac-luca-marenzio": {
+    "longitude": 9.97833,
+    "latitude": 45.56333,
+    "label": "科卡廖",
+    "source": "https://www.wikidata.org/wiki/Q316532#P19",
+    "sourceTitle": "Wikidata · Luca Marenzio 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q104046#P625"
+  },
+  "almanac-giovanni-gabrieli": {
+    "longitude": 12.33194,
+    "latitude": 45.43972,
+    "label": "威尼斯",
+    "source": "https://www.wikidata.org/wiki/Q34624#P19",
+    "sourceTitle": "Wikidata · Giovanni Gabrieli 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q641#P625"
+  },
+  "almanac-thomas-morley": {
+    "longitude": 1.29278,
+    "latitude": 52.62861,
+    "label": "诺里奇",
+    "source": "https://www.wikidata.org/wiki/Q438141#P19",
+    "sourceTitle": "Wikidata · Thomas Morley 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q130191#P625"
+  },
+  "almanac-jan-pieterszoon-sweelinck": {
+    "longitude": 6.16667,
+    "latitude": 52.25,
+    "label": "代芬特尔",
+    "source": "https://www.wikidata.org/wiki/Q110294#P19",
+    "sourceTitle": "Wikidata · Jan Pieterszoon Sweelinck 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q10001#P625"
+  },
+  "almanac-hans-leo-hassler": {
+    "longitude": 11.0775,
+    "latitude": 49.45389,
+    "label": "纽伦堡",
+    "source": "https://www.wikidata.org/wiki/Q164882#P19",
+    "sourceTitle": "Wikidata · Hans Leo Hassler 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2090#P625"
+  },
+  "almanac-claudio-monteverdi": {
+    "longitude": 10.02472,
+    "latitude": 45.13333,
+    "label": "克雷莫纳",
+    "source": "https://www.wikidata.org/wiki/Q53068#P19",
+    "sourceTitle": "Wikidata · Claudio Monteverdi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q6231#P625"
+  },
+  "almanac-michael-praetorius": {
+    "longitude": 10.24472,
+    "latitude": 51.05139,
+    "label": "克罗伊茨堡",
+    "source": "https://www.wikidata.org/wiki/Q108278#P19",
+    "sourceTitle": "Wikidata · Michael Praetorius 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q529842#P625"
+  },
+  "almanac-gregorio-allegri": {
+    "longitude": 12.48278,
+    "latitude": 41.89306,
+    "label": "罗马",
+    "source": "https://www.wikidata.org/wiki/Q216695#P19",
+    "sourceTitle": "Wikidata · Gregorio Allegri 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q220#P625"
+  },
+  "almanac-girolamo-frescobaldi": {
+    "longitude": 11.6175,
+    "latitude": 44.83917,
+    "label": "费拉拉",
+    "source": "https://www.wikidata.org/wiki/Q209212#P19",
+    "sourceTitle": "Wikidata · Girolamo Frescobaldi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13362#P625"
+  },
+  "almanac-orlando-gibbons": {
+    "longitude": -1.25778,
+    "latitude": 51.75194,
+    "label": "牛津",
+    "source": "https://www.wikidata.org/wiki/Q311913#P19",
+    "sourceTitle": "Wikidata · Orlando Gibbons 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q34217#P625"
+  },
+  "almanac-heinrich-schutz": {
+    "longitude": 12.00972,
+    "latitude": 50.93056,
+    "label": "巴特克斯特里茨",
+    "source": "https://www.wikidata.org/wiki/Q153643#P19",
+    "sourceTitle": "Wikidata · Heinrich Schütz 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q4431#P625"
+  },
+  "almanac-francesco-cavalli": {
+    "longitude": 9.68333,
+    "latitude": 45.36667,
+    "label": "克雷马",
+    "source": "https://www.wikidata.org/wiki/Q108062#P19",
+    "sourceTitle": "Wikidata · Francesco Cavalli 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q42793#P625"
+  },
+  "almanac-jacques-champion-de-chambonnieres": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q725685#P19",
+    "sourceTitle": "Wikidata · Jacques Champion de Chambonnières 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-giacomo-carissimi": {
+    "longitude": 12.66667,
+    "latitude": 41.76667,
+    "label": "马里诺",
+    "source": "https://www.wikidata.org/wiki/Q312686#P19",
+    "sourceTitle": "Wikidata · Giacomo Carissimi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q242926#P625"
+  },
+  "almanac-johann-jacob-froberger": {
+    "longitude": 9.18,
+    "latitude": 48.7775,
+    "label": "斯图加特",
+    "source": "https://www.wikidata.org/wiki/Q60724#P19",
+    "sourceTitle": "Wikidata · Johann Jakob Froberger 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1022#P625"
+  },
+  "almanac-antonio-cesti": {
+    "longitude": 11.87806,
+    "latitude": 43.46306,
+    "label": "阿雷佐",
+    "source": "https://www.wikidata.org/wiki/Q350695#P19",
+    "sourceTitle": "Wikidata · Antonio Cesti 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13378#P625"
+  },
+  "almanac-louis-couperin": {
+    "longitude": 2.84333,
+    "latitude": 48.66778,
+    "label": "布里地区绍姆",
+    "source": "https://www.wikidata.org/wiki/Q50185#P19",
+    "sourceTitle": "Wikidata · Louis Couperin 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q767562#P625"
+  },
+  "almanac-jean-henri-d-anglebert": {
+    "longitude": 5.16722,
+    "latitude": 48.77167,
+    "label": "巴勒迪克",
+    "source": "https://www.wikidata.org/wiki/Q551328#P19",
+    "sourceTitle": "Wikidata · Jean-Henri d'Anglebert 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q185721#P625"
+  },
+  "almanac-giovanni-battista-vitali": {
+    "longitude": 11.34278,
+    "latitude": 44.49389,
+    "label": "博洛尼亚",
+    "source": "https://www.wikidata.org/wiki/Q919789#P19",
+    "sourceTitle": "Wikidata · Giovanni Battista Vitali 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1891#P625"
+  },
+  "almanac-jean-baptiste-lully": {
+    "longitude": 11.25417,
+    "latitude": 43.77139,
+    "label": "佛罗伦萨",
+    "source": "https://www.wikidata.org/wiki/Q1192#P19",
+    "sourceTitle": "Wikidata · Jean-Baptiste Lully 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2044#P625"
+  },
+  "almanac-bernardo-pasquini": {
+    "longitude": 10.75,
+    "latitude": 43.91667,
+    "label": "马萨和科齐莱",
+    "source": "https://www.wikidata.org/wiki/Q355191#P19",
+    "sourceTitle": "Wikidata · Bernardo Pasquini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q102623#P625"
+  },
+  "almanac-georg-muffat": {
+    "longitude": 6.6175,
+    "latitude": 45.85694,
+    "label": "默热沃",
+    "source": "https://www.wikidata.org/wiki/Q170401#P19",
+    "sourceTitle": "Wikidata · Georg Muffat 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q259283#P625"
+  },
+  "almanac-johann-pachelbel": {
+    "longitude": 11.0775,
+    "latitude": 49.45389,
+    "label": "纽伦堡",
+    "source": "https://www.wikidata.org/wiki/Q76485#P19",
+    "sourceTitle": "Wikidata · Johann Pachelbel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2090#P625"
+  },
+  "almanac-arcangelo-corelli": {
+    "longitude": 11.95,
+    "latitude": 44.46667,
+    "label": "富西尼亚诺",
+    "source": "https://www.wikidata.org/wiki/Q164475#P19",
+    "sourceTitle": "Wikidata · Arcangelo Corelli 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q52982#P625"
+  },
+  "almanac-bartolomeo-cristofori": {
+    "longitude": 11.87333,
+    "latitude": 45.40778,
+    "label": "帕多瓦",
+    "source": "https://www.wikidata.org/wiki/Q301597#P19",
+    "sourceTitle": "Wikidata · Bartolomeo Cristofori 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q617#P625"
+  },
+  "almanac-giuseppe-torelli": {
+    "longitude": 10.99278,
+    "latitude": 45.43861,
+    "label": "维罗纳",
+    "source": "https://www.wikidata.org/wiki/Q207532#P19",
+    "sourceTitle": "Wikidata · Giuseppe Torelli 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2028#P625"
+  },
+  "almanac-henry-purcell": {
+    "longitude": -0.1333,
+    "latitude": 51.4995,
+    "label": "威斯敏斯特",
+    "source": "https://www.wikidata.org/wiki/Q9695#P19",
+    "sourceTitle": "Wikidata · Henry Purcell 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q189960#P625"
+  },
+  "almanac-johann-kuhnau": {
+    "longitude": 13.79111,
+    "latitude": 50.75806,
+    "label": "Geising",
+    "source": "https://www.wikidata.org/wiki/Q157359#P19",
+    "sourceTitle": "Wikidata · Johann Kuhnau 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q572891#P625"
+  },
+  "almanac-johann-joseph-fux": {
+    "longitude": 15.635,
+    "latitude": 47.06,
+    "label": "格拉茨附近朗埃格",
+    "source": "https://www.wikidata.org/wiki/Q311378#P19",
+    "sourceTitle": "Wikidata · Johann Joseph Fux 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q695419#P625"
+  },
+  "almanac-friedrich-wilhelm-zachow": {
+    "longitude": 12.37473,
+    "latitude": 51.34063,
+    "label": "莱比锡",
+    "source": "https://www.wikidata.org/wiki/Q77368#P19",
+    "sourceTitle": "Wikidata · Friedrich Wilhelm Zachow 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2079#P625"
+  },
+  "almanac-francois-couperin": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q50186#P19",
+    "sourceTitle": "Wikidata · François Couperin 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-tomaso-albinoni": {
+    "longitude": 12.33194,
+    "latitude": 45.43972,
+    "label": "威尼斯",
+    "source": "https://www.wikidata.org/wiki/Q174606#P19",
+    "sourceTitle": "Wikidata · Tomaso Albinoni 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q641#P625"
+  },
+  "almanac-antonio-vivaldi": {
+    "longitude": 12.33194,
+    "latitude": 45.43972,
+    "label": "威尼斯",
+    "source": "https://www.wikidata.org/wiki/Q1340#P19",
+    "sourceTitle": "Wikidata · Antonio Vivaldi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q641#P625"
+  },
+  "almanac-georg-philipp-telemann": {
+    "longitude": 11.63996,
+    "latitude": 52.13159,
+    "label": "马格德堡",
+    "source": "https://www.wikidata.org/wiki/Q75854#P19",
+    "sourceTitle": "Wikidata · Georg Philipp Telemann 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1733#P625"
+  },
+  "almanac-johann-mattheson": {
+    "longitude": 10.0,
+    "latitude": 53.55,
+    "label": "汉堡",
+    "source": "https://www.wikidata.org/wiki/Q170333#P19",
+    "sourceTitle": "Wikidata · Johann Mattheson 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1055#P625"
+  },
+  "almanac-gottfried-silbermann": {
+    "longitude": 13.53976,
+    "latitude": 50.81718,
+    "label": "Kleinbobritzsch",
+    "source": "https://www.wikidata.org/wiki/Q61720#P19",
+    "sourceTitle": "Wikidata · Gottfried Silbermann 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1746377#P625"
+  },
+  "almanac-jean-philippe-rameau": {
+    "longitude": 5.04194,
+    "latitude": 47.32306,
+    "label": "第戎",
+    "source": "https://www.wikidata.org/wiki/Q1145#P19",
+    "sourceTitle": "Wikidata · Jean-Philippe Rameau 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q7003#P625"
+  },
+  "almanac-francesco-durante": {
+    "longitude": 14.27222,
+    "latitude": 40.94167,
+    "label": "弗拉塔马焦雷",
+    "source": "https://www.wikidata.org/wiki/Q314221#P19",
+    "sourceTitle": "Wikidata · Francesco Durante 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q72118#P625"
+  },
+  "almanac-george-frideric-handel": {
+    "longitude": 11.96972,
+    "latitude": 51.48278,
+    "label": "萨勒河畔哈雷",
+    "source": "https://www.wikidata.org/wiki/Q7302#P19",
+    "sourceTitle": "Wikidata · George Frideric Handel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2814#P625"
+  },
+  "almanac-domenico-scarlatti": {
+    "longitude": 14.24861,
+    "latitude": 40.83583,
+    "label": "那不勒斯",
+    "source": "https://www.wikidata.org/wiki/Q167837#P19",
+    "sourceTitle": "Wikidata · Domenico Scarlatti 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2634#P625"
+  },
+  "almanac-giuseppe-tartini": {
+    "longitude": 13.56853,
+    "latitude": 45.52711,
+    "label": "皮兰",
+    "source": "https://www.wikidata.org/wiki/Q108555#P19",
+    "sourceTitle": "Wikidata · Giuseppe Tartini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1382#P625"
+  },
+  "almanac-johann-joachim-quantz": {
+    "longitude": 9.73306,
+    "latitude": 51.45,
+    "label": "舍登",
+    "source": "https://www.wikidata.org/wiki/Q77212#P19",
+    "sourceTitle": "Wikidata · Johann Joachim Quantz 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q557427#P625"
+  },
+  "almanac-giovanni-battista-sammartini": {
+    "longitude": 9.19,
+    "latitude": 45.46694,
+    "label": "米兰",
+    "source": "https://www.wikidata.org/wiki/Q217435#P19",
+    "sourceTitle": "Wikidata · Giovanni Battista Sammartini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q490#P625"
+  },
+  "almanac-giovanni-battista-martini": {
+    "longitude": 11.34278,
+    "latitude": 44.49389,
+    "label": "博洛尼亚",
+    "source": "https://www.wikidata.org/wiki/Q283651#P19",
+    "sourceTitle": "Wikidata · Giovanni Battista Martini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1891#P625"
+  },
+  "almanac-baldassare-galuppi": {
+    "longitude": 12.4175,
+    "latitude": 45.48556,
+    "label": "布拉諾島",
+    "source": "https://www.wikidata.org/wiki/Q208338#P19",
+    "sourceTitle": "Wikidata · Baldassare Galuppi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q52439#P625"
+  },
+  "almanac-giovanni-battista-pergolesi": {
+    "longitude": 13.2462,
+    "latitude": 43.52378,
+    "label": "耶西",
+    "source": "https://www.wikidata.org/wiki/Q185312#P19",
+    "sourceTitle": "Wikidata · Giovanni Battista Pergolesi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13144#P625"
+  },
+  "almanac-domenico-alberti": {
+    "longitude": 12.33194,
+    "latitude": 45.43972,
+    "label": "威尼斯",
+    "source": "https://www.wikidata.org/wiki/Q319766#P19",
+    "sourceTitle": "Wikidata · Domenico Alberti 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q641#P625"
+  },
+  "almanac-wilhelm-friedemann-bach": {
+    "longitude": 11.32944,
+    "latitude": 50.98111,
+    "label": "魏玛",
+    "source": "https://www.wikidata.org/wiki/Q107277#P19",
+    "sourceTitle": "Wikidata · Wilhelm Friedemann Bach 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3955#P625"
+  },
+  "almanac-christoph-willibald-gluck": {
+    "longitude": 11.42056,
+    "latitude": 49.14583,
+    "label": "Erasbach",
+    "source": "https://www.wikidata.org/wiki/Q130759#P19",
+    "sourceTitle": "Wikidata · Christoph Willibald von Gluck 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q23894249#P625"
+  },
+  "almanac-carl-philipp-emanuel-bach": {
+    "longitude": 11.32944,
+    "latitude": 50.98111,
+    "label": "魏玛",
+    "source": "https://www.wikidata.org/wiki/Q76428#P19",
+    "sourceTitle": "Wikidata · Carl Philipp Emanuel Bach 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3955#P625"
+  },
+  "almanac-georg-christoph-wagenseil": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q79104#P19",
+    "sourceTitle": "Wikidata · Georg Christoph Wagenseil 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-johann-wenzel-stamitz": {
+    "longitude": 15.58073,
+    "latitude": 49.6079,
+    "label": "哈夫利奇庫夫布羅德",
+    "source": "https://www.wikidata.org/wiki/Q156033#P19",
+    "sourceTitle": "Wikidata · Johann Stamitz 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q954596#P625"
+  },
+  "almanac-leopold-mozart": {
+    "longitude": 10.89778,
+    "latitude": 48.36889,
+    "label": "奥格斯堡",
+    "source": "https://www.wikidata.org/wiki/Q156280#P19",
+    "sourceTitle": "Wikidata · Leopold Mozart 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2749#P625"
+  },
+  "almanac-johann-gottlieb-goldberg": {
+    "longitude": 18.65402,
+    "latitude": 54.34829,
+    "label": "格但斯克",
+    "source": "https://www.wikidata.org/wiki/Q60914#P19",
+    "sourceTitle": "Wikidata · Johann Gottlieb Goldberg 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1792#P625"
+  },
+  "almanac-niccolo-piccinni": {
+    "longitude": 16.86667,
+    "latitude": 41.12528,
+    "label": "巴里",
+    "source": "https://www.wikidata.org/wiki/Q310687#P19",
+    "sourceTitle": "Wikidata · Niccolò Piccinni 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3519#P625"
+  },
+  "almanac-johann-adam-hiller": {
+    "longitude": 14.99667,
+    "latitude": 51.08389,
+    "label": "Osiek Łużycki",
+    "source": "https://www.wikidata.org/wiki/Q432299#P19",
+    "sourceTitle": "Wikidata · Johann Adam Hiller 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3501329#P625"
+  },
+  "almanac-johann-andreas-stein": {
+    "longitude": 8.6466,
+    "latitude": 49.1003,
+    "label": "Heidelsheim",
+    "source": "https://www.wikidata.org/wiki/Q67906#P19",
+    "sourceTitle": "Wikidata · Johann Andreas Stein 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q28786228#P625"
+  },
+  "almanac-johann-gottfried-muthel": {
+    "longitude": 10.68472,
+    "latitude": 53.62694,
+    "label": "默尔恩",
+    "source": "https://www.wikidata.org/wiki/Q215995#P19",
+    "sourceTitle": "Wikidata · Johann Gottfried Müthel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q498036#P625"
+  },
+  "almanac-joseph-haydn": {
+    "longitude": 16.85,
+    "latitude": 48.06667,
+    "label": "罗劳",
+    "source": "https://www.wikidata.org/wiki/Q7349#P19",
+    "sourceTitle": "Wikidata · Joseph Haydn 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q673075#P625"
+  },
+  "almanac-johann-christian-bach": {
+    "longitude": 12.37473,
+    "latitude": 51.34063,
+    "label": "莱比锡",
+    "source": "https://www.wikidata.org/wiki/Q106641#P19",
+    "sourceTitle": "Wikidata · Johann Christian Bach 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2079#P625"
+  },
+  "almanac-karl-ditters-von-dittersdorf": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q78522#P19",
+    "sourceTitle": "Wikidata · Carl Ditters von Dittersdorf 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-giovanni-paisiello": {
+    "longitude": 17.24306,
+    "latitude": 40.47111,
+    "label": "塔兰托",
+    "source": "https://www.wikidata.org/wiki/Q202303#P19",
+    "sourceTitle": "Wikidata · Giovanni Paisiello 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13498#P625"
+  },
+  "almanac-andre-ernest-modeste-gretry": {
+    "longitude": 5.57056,
+    "latitude": 50.63972,
+    "label": "列日",
+    "source": "https://en.wikipedia.org/wiki/Andr%C3%A9_Gr%C3%A9try",
+    "sourceTitle": "《André Grétry》人物传记 · 列日",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3992#P625"
+  },
+  "almanac-luigi-boccherini": {
+    "longitude": 10.51667,
+    "latitude": 43.85,
+    "label": "卢卡",
+    "source": "https://www.wikidata.org/wiki/Q189766#P19",
+    "sourceTitle": "Wikidata · Luigi Boccherini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13373#P625"
+  },
+  "almanac-domenico-cimarosa": {
+    "longitude": 14.20647,
+    "latitude": 40.97303,
+    "label": "阿韦尔萨",
+    "source": "https://www.wikidata.org/wiki/Q191775#P19",
+    "sourceTitle": "Wikidata · Domenico Cimarosa 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q19279#P625"
+  },
+  "almanac-antonio-salieri": {
+    "longitude": 11.31148,
+    "latitude": 45.19287,
+    "label": "莱尼亚戈",
+    "source": "https://www.wikidata.org/wiki/Q51088#P19",
+    "sourceTitle": "Wikidata · Antonio Salieri 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q48027#P625"
+  },
+  "almanac-sebastien-erard": {
+    "longitude": 7.75222,
+    "latitude": 48.57333,
+    "label": "斯特拉斯堡",
+    "source": "https://www.wikidata.org/wiki/Q708709#P19",
+    "sourceTitle": "Wikidata · Sébastien Érard 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q6602#P625"
+  },
+  "almanac-muzio-clementi": {
+    "longitude": 12.48278,
+    "latitude": 41.89306,
+    "label": "罗马",
+    "source": "https://www.wikidata.org/wiki/Q193673#P19",
+    "sourceTitle": "Wikidata · Muzio Clementi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q220#P625"
+  },
+  "almanac-jan-ladislav-dussek": {
+    "longitude": 15.38978,
+    "latitude": 49.91105,
+    "label": "恰斯拉夫",
+    "source": "https://www.wikidata.org/wiki/Q357172#P19",
+    "sourceTitle": "Wikidata · Jan Ladislav Dussek 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q341777#P625"
+  },
+  "almanac-jozef-elsner": {
+    "longitude": 17.38449,
+    "latitude": 50.69836,
+    "label": "格罗德库夫",
+    "source": "https://www.wikidata.org/wiki/Q471647#P19",
+    "sourceTitle": "Wikidata · Józef Elsner 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q941844#P625"
+  },
+  "almanac-johann-baptist-cramer": {
+    "longitude": 8.46611,
+    "latitude": 49.48778,
+    "label": "曼海姆",
+    "source": "https://www.wikidata.org/wiki/Q455212#P19",
+    "sourceTitle": "Wikidata · Johann Baptist Cramer 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2119#P625"
+  },
+  "almanac-johann-nepomuk-hummel": {
+    "longitude": 17.10931,
+    "latitude": 48.1517,
+    "label": "布拉迪斯拉发",
+    "source": "https://www.wikidata.org/wiki/Q151953#P19",
+    "sourceTitle": "Wikidata · Johann Nepomuk Hummel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1780#P625"
+  },
+  "almanac-fernando-sor": {
+    "longitude": 2.17694,
+    "latitude": 41.3825,
+    "label": "巴塞罗那",
+    "source": "https://www.wikidata.org/wiki/Q254110#P19",
+    "sourceTitle": "Wikidata · Fernando Sor 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1492#P625"
+  },
+  "almanac-robert-wornum": {
+    "longitude": -0.1275,
+    "latitude": 51.50722,
+    "label": "伦敦",
+    "source": "https://www.wikidata.org/wiki/Q2159239#P19",
+    "sourceTitle": "Wikidata · Robert Wornum 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q84#P625"
+  },
+  "almanac-anton-diabelli": {
+    "longitude": 13.10361,
+    "latitude": 47.96972,
+    "label": "马特塞",
+    "source": "https://www.wikidata.org/wiki/Q160061#P19",
+    "sourceTitle": "Wikidata · Anton Diabelli 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q877052#P625"
+  },
+  "almanac-mauro-giuliani": {
+    "longitude": 16.50206,
+    "latitude": 41.24093,
+    "label": "比謝列",
+    "source": "https://www.wikidata.org/wiki/Q379560#P19",
+    "sourceTitle": "Wikidata · Mauro Giuliani 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q23178#P625"
+  },
+  "almanac-niccolo-paganini": {
+    "longitude": 8.93389,
+    "latitude": 44.40722,
+    "label": "热那亚",
+    "source": "https://www.wikidata.org/wiki/Q66075#P19",
+    "sourceTitle": "Wikidata · Niccolò Paganini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1449#P625"
+  },
+  "almanac-john-field": {
+    "longitude": -6.26028,
+    "latitude": 53.34972,
+    "label": "都柏林",
+    "source": "https://www.wikidata.org/wiki/Q209684#P19",
+    "sourceTitle": "Wikidata · John Field 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1761#P625"
+  },
+  "almanac-friedrich-kalkbrenner": {
+    "longitude": 9.49792,
+    "latitude": 51.31578,
+    "label": "卡塞尔",
+    "source": "https://www.wikidata.org/wiki/Q170270#P19",
+    "sourceTitle": "Wikidata · Friedrich Kalkbrenner 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2865#P625"
+  },
+  "almanac-friedrich-wieck": {
+    "longitude": 12.8,
+    "latitude": 51.71667,
+    "label": "Pretzsch (Elbe)",
+    "source": "https://www.wikidata.org/wiki/Q440809#P19",
+    "sourceTitle": "Wikidata · Friedrich Wieck 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q699124#P625"
+  },
+  "almanac-carl-maria-von-weber": {
+    "longitude": 10.61806,
+    "latitude": 54.13778,
+    "label": "奥伊廷",
+    "source": "https://www.wikidata.org/wiki/Q154812#P19",
+    "sourceTitle": "Wikidata · Carl Maria von Weber 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q490445#P625"
+  },
+  "almanac-henry-pape": {
+    "longitude": 9.86056,
+    "latitude": 52.23944,
+    "label": "萨尔施泰特",
+    "source": "https://www.wikidata.org/wiki/Q442049#P19",
+    "sourceTitle": "Wikidata · Jean-Henri Pape 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q558620#P625"
+  },
+  "almanac-carl-czerny": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q215333#P19",
+    "sourceTitle": "Wikidata · Carl Czerny 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-gioachino-rossini": {
+    "longitude": 12.9133,
+    "latitude": 43.91015,
+    "label": "佩萨罗",
+    "source": "https://www.wikidata.org/wiki/Q9726#P19",
+    "sourceTitle": "Wikidata · Gioachino Rossini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13134#P625"
+  },
+  "almanac-ignaz-moscheles": {
+    "longitude": 14.42139,
+    "latitude": 50.0875,
+    "label": "布拉格",
+    "source": "https://www.wikidata.org/wiki/Q159551#P19",
+    "sourceTitle": "Wikidata · Ignaz Moscheles 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1085#P625"
+  },
+  "almanac-franz-schubert": {
+    "longitude": 16.3517,
+    "latitude": 48.2269,
+    "label": "Himmelpfortgrund",
+    "source": "https://www.wikidata.org/wiki/Q7312#P19",
+    "sourceTitle": "Wikidata · Franz Schubert 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q687026#P625"
+  },
+  "almanac-heinrich-steinweg": {
+    "longitude": 10.3214,
+    "latitude": 51.9106,
+    "label": "Wolfshagen im Harz",
+    "source": "https://www.wikidata.org/wiki/Q215850#P19",
+    "sourceTitle": "Wikidata · Henry E. Steinway 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2592360#P625"
+  },
+  "almanac-gaetano-donizetti": {
+    "longitude": 9.67,
+    "latitude": 45.695,
+    "label": "贝加莫",
+    "source": "https://www.wikidata.org/wiki/Q101698#P19",
+    "sourceTitle": "Wikidata · Gaetano Donizetti 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q628#P625"
+  },
+  "almanac-vincenzo-bellini": {
+    "longitude": 15.08727,
+    "latitude": 37.50267,
+    "label": "卡塔尼亚",
+    "source": "https://www.wikidata.org/wiki/Q170209#P19",
+    "sourceTitle": "Wikidata · Vincenzo Bellini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1903#P625"
+  },
+  "almanac-hector-berlioz": {
+    "longitude": 5.26056,
+    "latitude": 45.39361,
+    "label": "拉科特圣安德烈",
+    "source": "https://www.wikidata.org/wiki/Q1151#P19",
+    "sourceTitle": "Wikidata · Hector Berlioz 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q864123#P625"
+  },
+  "almanac-mikhail-glinka": {
+    "longitude": 33.12556,
+    "latitude": 54.37417,
+    "label": "新斯帕斯科耶",
+    "source": "https://www.wikidata.org/wiki/Q181885#P19",
+    "sourceTitle": "Wikidata · Michael Glinka 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q4325584#P625"
+  },
+  "almanac-johann-strauss-i": {
+    "longitude": 16.41222,
+    "latitude": 48.21028,
+    "label": "利奥波德城",
+    "source": "https://www.wikidata.org/wiki/Q184178#P19",
+    "sourceTitle": "Wikidata · Johann Strauss I 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q259120#P625"
+  },
+  "almanac-fanny-mendelssohn": {
+    "longitude": 10.0,
+    "latitude": 53.55,
+    "label": "汉堡",
+    "source": "https://www.wikidata.org/wiki/Q57286#P19",
+    "sourceTitle": "Wikidata · Fanny Mendelssohn 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1055#P625"
+  },
+  "almanac-felix-mendelssohn": {
+    "longitude": 10.0,
+    "latitude": 53.55,
+    "label": "汉堡",
+    "source": "https://www.wikidata.org/wiki/Q46096#P19",
+    "sourceTitle": "Wikidata · Felix Mendelssohn 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1055#P625"
+  },
+  "almanac-robert-schumann": {
+    "longitude": 12.49611,
+    "latitude": 50.71889,
+    "label": "茨维考",
+    "source": "https://www.wikidata.org/wiki/Q7351#P19",
+    "sourceTitle": "Wikidata · Robert Schumann 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3778#P625"
+  },
+  "almanac-ferenc-erkel": {
+    "longitude": 21.28278,
+    "latitude": 46.65,
+    "label": "久洛",
+    "source": "https://www.wikidata.org/wiki/Q316820#P19",
+    "sourceTitle": "Wikidata · Ferenc Erkel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q214938#P625"
+  },
+  "almanac-franz-liszt": {
+    "longitude": 16.53139,
+    "latitude": 47.56611,
+    "label": "赖丁",
+    "source": "https://www.wikidata.org/wiki/Q41309#P19",
+    "sourceTitle": "Wikidata · Franz Liszt 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q660821#P625"
+  },
+  "almanac-sigismond-thalberg": {
+    "longitude": 6.15,
+    "latitude": 46.2,
+    "label": "日内瓦",
+    "source": "https://www.wikidata.org/wiki/Q347871#P19",
+    "sourceTitle": "Wikidata · Sigismond Thalberg 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q71#P625"
+  },
+  "almanac-giuseppe-verdi": {
+    "longitude": 10.07208,
+    "latitude": 44.95222,
+    "label": "勒朗科勒",
+    "source": "https://www.wikidata.org/wiki/Q7317#P19",
+    "sourceTitle": "Wikidata · Giuseppe Verdi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1810148#P625"
+  },
+  "almanac-richard-wagner": {
+    "longitude": 12.37473,
+    "latitude": 51.34063,
+    "label": "莱比锡",
+    "source": "https://www.wikidata.org/wiki/Q1511#P19",
+    "sourceTitle": "Wikidata · Richard Wagner 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2079#P625"
+  },
+  "almanac-charles-gounod": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q180278#P19",
+    "sourceTitle": "Wikidata · Charles Gounod 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-clara-schumann": {
+    "longitude": 12.37473,
+    "latitude": 51.34063,
+    "label": "莱比锡",
+    "source": "https://www.wikidata.org/wiki/Q132232#P19",
+    "sourceTitle": "Wikidata · Clara Schumann 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2079#P625"
+  },
+  "almanac-stanislaw-moniuszko": {
+    "longitude": 28.12639,
+    "latitude": 53.71944,
+    "label": "Ubieĺ",
+    "source": "https://www.wikidata.org/wiki/Q217613#P19",
+    "sourceTitle": "Wikidata · Stanisław Moniuszko 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q9364297#P625"
+  },
+  "almanac-jacques-offenbach": {
+    "longitude": 6.95778,
+    "latitude": 50.94222,
+    "label": "科隆",
+    "source": "https://www.wikidata.org/wiki/Q41555#P19",
+    "sourceTitle": "Wikidata · Jacques Offenbach 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q365#P625"
+  },
+  "almanac-cesar-franck": {
+    "longitude": 5.57056,
+    "latitude": 50.63972,
+    "label": "列日",
+    "source": "https://www.wikidata.org/wiki/Q50187#P19",
+    "sourceTitle": "Wikidata · César Franck 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3992#P625"
+  },
+  "almanac-anton-bruckner": {
+    "longitude": 14.28889,
+    "latitude": 48.20833,
+    "label": "安斯费尔登",
+    "source": "https://www.wikidata.org/wiki/Q81752#P19",
+    "sourceTitle": "Wikidata · Anton Bruckner 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q257130#P625"
+  },
+  "almanac-bedrich-smetana": {
+    "longitude": 16.31058,
+    "latitude": 49.87206,
+    "label": "利托米什尔",
+    "source": "https://www.wikidata.org/wiki/Q48173#P19",
+    "sourceTitle": "Wikidata · Bedřich Smetana 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q722732#P625"
+  },
+  "almanac-johann-strauss-ii": {
+    "longitude": 16.3525,
+    "latitude": 48.2047,
+    "label": "Sankt Ulrich",
+    "source": "https://www.wikidata.org/wiki/Q83309#P19",
+    "sourceTitle": "Wikidata · Johann Strauss II 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1764894#P625"
+  },
+  "almanac-eduard-remenyi": {
+    "longitude": 20.78333,
+    "latitude": 48.1,
+    "label": "米什科尔茨",
+    "source": "https://www.wikidata.org/wiki/Q1093533#P19",
+    "sourceTitle": "Wikidata · Ede Reményi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q102397#P625"
+  },
+  "almanac-anton-rubinstein": {
+    "longitude": 29.0,
+    "latitude": 47.66667,
+    "label": "Ofatinți",
+    "source": "https://www.wikidata.org/wiki/Q87567#P19",
+    "sourceTitle": "Wikidata · Anton Rubinstein 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q370804#P625"
+  },
+  "almanac-joseph-joachim": {
+    "longitude": 17.06667,
+    "latitude": 48.06667,
+    "label": "基策",
+    "source": "https://www.wikidata.org/wiki/Q159976#P19",
+    "sourceTitle": "Wikidata · Joseph Joachim 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q680628#P625"
+  },
+  "almanac-alexander-borodin": {
+    "longitude": 30.31667,
+    "latitude": 59.95,
+    "label": "圣彼得堡",
+    "source": "https://www.wikidata.org/wiki/Q164004#P19",
+    "sourceTitle": "Wikidata · Alexander Borodin 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q656#P625"
+  },
+  "almanac-johannes-brahms": {
+    "longitude": 10.0,
+    "latitude": 53.55,
+    "label": "汉堡",
+    "source": "https://www.wikidata.org/wiki/Q7294#P19",
+    "sourceTitle": "Wikidata · Johannes Brahms 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1055#P625"
+  },
+  "almanac-camille-saint-saens": {
+    "longitude": 2.37931,
+    "latitude": 48.85868,
+    "label": "巴黎十一區",
+    "source": "https://www.wikidata.org/wiki/Q150445#P19",
+    "sourceTitle": "Wikidata · Camille Saint-Saëns 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q169293#P625"
+  },
+  "almanac-cesar-cui": {
+    "longitude": 25.28,
+    "latitude": 54.68722,
+    "label": "维尔纽斯",
+    "source": "https://www.wikidata.org/wiki/Q208546#P19",
+    "sourceTitle": "Wikidata · César Cui 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q216#P625"
+  },
+  "almanac-mily-balakirev": {
+    "longitude": 44.0075,
+    "latitude": 56.32694,
+    "label": "下诺夫哥罗德",
+    "source": "https://www.wikidata.org/wiki/Q185040#P19",
+    "sourceTitle": "Wikidata · Mily Alexeyevich Balakirev 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q891#P625"
+  },
+  "almanac-georges-bizet": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://en.wikipedia.org/wiki/Georges_Bizet",
+    "sourceTitle": "《Georges Bizet》人物传记 · 巴黎",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-modest-mussorgsky": {
+    "longitude": 31.2825,
+    "latitude": 56.28111,
+    "label": "Karevo",
+    "source": "https://www.wikidata.org/wiki/Q132682#P19",
+    "sourceTitle": "Wikidata · Modest Petrovich Mussorgsky 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q4214859#P625"
+  },
+  "almanac-pyotr-ilyich-tchaikovsky": {
+    "longitude": 54.0,
+    "latitude": 57.05,
+    "label": "沃特金斯克",
+    "source": "https://www.wikidata.org/wiki/Q7315#P19",
+    "sourceTitle": "Wikidata · Pyotr Ilyich Tchaikovsky 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q133838#P625"
+  },
+  "almanac-antonin-dvorak": {
+    "longitude": 14.29889,
+    "latitude": 50.26156,
+    "label": "内拉霍奇夫斯",
+    "source": "https://www.wikidata.org/wiki/Q7298#P19",
+    "sourceTitle": "Wikidata · Antonín Dvořák 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1021621#P625"
+  },
+  "almanac-felip-pedrell": {
+    "longitude": 0.52111,
+    "latitude": 40.8125,
+    "label": "托尔托萨",
+    "source": "https://www.wikidata.org/wiki/Q351394#P19",
+    "sourceTitle": "Wikidata · Felip Pedrell 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q12812#P625"
+  },
+  "almanac-jules-massenet": {
+    "longitude": 4.378,
+    "latitude": 45.44925,
+    "label": "Montaud",
+    "source": "https://www.wikidata.org/wiki/Q194436#P19",
+    "sourceTitle": "Wikidata · Jules Massenet 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3322455#P625"
+  },
+  "almanac-rikard-nordraak": {
+    "longitude": 10.73889,
+    "latitude": 59.91333,
+    "label": "克里斯蒂安尼亚（今奥斯陆）",
+    "source": "https://snl.no/Rikard_Nordraak",
+    "sourceTitle": "挪威大百科全书 · 诺尔德拉克出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q585#P625"
+  },
+  "almanac-edvard-grieg": {
+    "longitude": 5.32333,
+    "latitude": 60.3925,
+    "label": "卑尔根",
+    "source": "https://www.wikidata.org/wiki/Q80621#P19",
+    "sourceTitle": "Wikidata · Edvard Grieg 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q26793#P625"
+  },
+  "almanac-nikolai-rimsky-korsakov": {
+    "longitude": 33.54222,
+    "latitude": 59.64417,
+    "label": "季赫温",
+    "source": "https://www.wikidata.org/wiki/Q93227#P19",
+    "sourceTitle": "Wikidata · Nikolai Rimsky-Korsakov 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q15336#P625"
+  },
+  "almanac-gabriel-faure": {
+    "longitude": 1.61083,
+    "latitude": 43.11639,
+    "label": "帕米耶",
+    "source": "https://www.wikidata.org/wiki/Q104919#P19",
+    "sourceTitle": "Wikidata · Gabriel Fauré 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q209834#P625"
+  },
+  "almanac-vincent-d-indy": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q313584#P19",
+    "sourceTitle": "Wikidata · Vincent d'Indy 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-leos-janacek": {
+    "longitude": 18.22192,
+    "latitude": 49.6238,
+    "label": "胡克瓦爾迪",
+    "source": "https://www.wikidata.org/wiki/Q184933#P19",
+    "sourceTitle": "Wikidata · Leoš Janáček 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q603161#P625"
+  },
+  "almanac-ernest-chausson": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q312368#P19",
+    "sourceTitle": "Wikidata · Ernest Chausson 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-edward-elgar": {
+    "longitude": -2.27323,
+    "latitude": 52.20917,
+    "label": "下布拉德希斯",
+    "source": "https://www.wikidata.org/wiki/Q179631#P19",
+    "sourceTitle": "Wikidata · Edward Elgar 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2423318#P625"
+  },
+  "almanac-ruggero-leoncavallo": {
+    "longitude": 14.24861,
+    "latitude": 40.83583,
+    "label": "那不勒斯",
+    "source": "https://www.wikidata.org/wiki/Q189015#P19",
+    "sourceTitle": "Wikidata · Ruggero Leoncavallo 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2634#P625"
+  },
+  "almanac-giacomo-puccini": {
+    "longitude": 10.51667,
+    "latitude": 43.85,
+    "label": "卢卡",
+    "source": "https://www.wikidata.org/wiki/Q7311#P19",
+    "sourceTitle": "Wikidata · Giacomo Puccini 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q13373#P625"
+  },
+  "almanac-isaac-albeniz": {
+    "longitude": 2.3648,
+    "latitude": 42.3118,
+    "label": "坎普罗东",
+    "source": "https://www.wikidata.org/wiki/Q185812#P19",
+    "sourceTitle": "Wikidata · Isaac Albéniz 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q6944#P625"
+  },
+  "almanac-gustav-mahler": {
+    "longitude": 15.3041,
+    "latitude": 49.59266,
+    "label": "喀里斯特",
+    "source": "https://www.wikidata.org/wiki/Q7304#P19",
+    "sourceTitle": "Wikidata · Gustav Mahler 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q999950#P625"
+  },
+  "almanac-hugo-wolf": {
+    "longitude": 15.07904,
+    "latitude": 46.50934,
+    "label": "斯洛文尼格拉代茨",
+    "source": "https://www.wikidata.org/wiki/Q215747#P19",
+    "sourceTitle": "Wikidata · Hugo Wolf 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q15918#P625"
+  },
+  "almanac-anton-arensky": {
+    "longitude": 31.27579,
+    "latitude": 58.52099,
+    "label": "大诺夫哥罗德",
+    "source": "https://archon.library.wmich.edu/agents/people/7807",
+    "sourceTitle": "西密歇根大学图书馆 · 阿连斯基出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2235#P625"
+  },
+  "almanac-pietro-mascagni": {
+    "longitude": 10.31667,
+    "latitude": 43.55,
+    "label": "里窝那",
+    "source": "https://www.wikidata.org/wiki/Q181894#P19",
+    "sourceTitle": "Wikidata · Pietro Mascagni 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q6761#P625"
+  },
+  "almanac-alessandro-longo": {
+    "longitude": 16.0745,
+    "latitude": 39.1332,
+    "label": "阿曼泰亚",
+    "source": "https://www.wikidata.org/wiki/Q1934977#P19",
+    "sourceTitle": "Wikidata · Alessandro Longo 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q53827#P625"
+  },
+  "almanac-richard-strauss": {
+    "longitude": 11.575,
+    "latitude": 48.1375,
+    "label": "慕尼黑",
+    "source": "https://www.wikidata.org/wiki/Q13894#P19",
+    "sourceTitle": "Wikidata · Richard Strauss 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1726#P625"
+  },
+  "almanac-alexander-glazunov": {
+    "longitude": 30.31667,
+    "latitude": 59.95,
+    "label": "圣彼得堡",
+    "source": "https://www.wikidata.org/wiki/Q25872#P19",
+    "sourceTitle": "Wikidata · Alexander Glazounov 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q656#P625"
+  },
+  "almanac-paul-dukas": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q215556#P19",
+    "sourceTitle": "Wikidata · Paul Dukas 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-jean-sibelius": {
+    "longitude": 24.46667,
+    "latitude": 60.99444,
+    "label": "海门林纳",
+    "source": "https://www.wikidata.org/wiki/Q45682#P19",
+    "sourceTitle": "Wikidata · Jean Sibelius 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q202158#P625"
+  },
+  "almanac-erik-satie": {
+    "longitude": 0.23306,
+    "latitude": 49.41889,
+    "label": "翁弗勒尔",
+    "source": "https://www.wikidata.org/wiki/Q187192#P19",
+    "sourceTitle": "Wikidata · Erik Satie 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q231720#P625"
+  },
+  "almanac-enrique-granados": {
+    "longitude": 0.63333,
+    "latitude": 41.61667,
+    "label": "莱里达",
+    "source": "https://www.wikidata.org/wiki/Q294225#P19",
+    "sourceTitle": "Wikidata · Enrique Granados 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q15090#P625"
+  },
+  "almanac-albert-roussel": {
+    "longitude": 3.16028,
+    "latitude": 50.7225,
+    "label": "图尔宽",
+    "source": "https://www.wikidata.org/wiki/Q313376#P19",
+    "sourceTitle": "Wikidata · Albert Roussel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q182481#P625"
+  },
+  "almanac-alexander-von-zemlinsky": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q78524#P19",
+    "sourceTitle": "Wikidata · Alexander von Zemlinsky 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-alexander-scriabin": {
+    "longitude": 37.6175,
+    "latitude": 55.75056,
+    "label": "莫斯科",
+    "source": "https://www.wikidata.org/wiki/Q185647#P19",
+    "sourceTitle": "Wikidata · Alexander Scriabin 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q649#P625"
+  },
+  "almanac-ralph-vaughan-williams": {
+    "longitude": -1.85,
+    "latitude": 51.6667,
+    "label": "下安普尼",
+    "source": "https://www.wikidata.org/wiki/Q207947#P19",
+    "sourceTitle": "Wikidata · Ralph Vaughan Williams 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q777662#P625"
+  },
+  "almanac-charles-ives": {
+    "longitude": -73.47111,
+    "latitude": 41.40222,
+    "label": "丹伯里",
+    "source": "https://www.wikidata.org/wiki/Q309648#P19",
+    "sourceTitle": "Wikidata · Charles Ives 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q49198#P625"
+  },
+  "almanac-marguerite-long": {
+    "longitude": 4.35972,
+    "latitude": 43.83833,
+    "label": "尼姆",
+    "source": "https://www.wikidata.org/wiki/Q233916#P19",
+    "sourceTitle": "Wikidata · Marguerite Long 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q42807#P625"
+  },
+  "almanac-arnold-schoenberg": {
+    "longitude": 16.41222,
+    "latitude": 48.21028,
+    "label": "利奥波德城",
+    "source": "https://www.wikidata.org/wiki/Q154770#P19",
+    "sourceTitle": "Wikidata · Arnold Schoenberg 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q259120#P625"
+  },
+  "almanac-maurice-ravel": {
+    "longitude": -1.66778,
+    "latitude": 43.38528,
+    "label": "锡布尔",
+    "source": "https://www.wikidata.org/wiki/Q1178#P19",
+    "sourceTitle": "Wikidata · Maurice Ravel 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q235208#P625"
+  },
+  "almanac-manuel-de-falla": {
+    "longitude": -6.2975,
+    "latitude": 36.535,
+    "label": "加的斯",
+    "source": "https://www.wikidata.org/wiki/Q193283#P19",
+    "sourceTitle": "Wikidata · Manuel de Falla 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q15682#P625"
+  },
+  "almanac-alfred-cortot": {
+    "longitude": 6.23888,
+    "latitude": 46.38196,
+    "label": "尼永",
+    "source": "https://www.wikidata.org/wiki/Q116057#P19",
+    "sourceTitle": "Wikidata · Alfred Cortot 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q64027#P625"
+  },
+  "almanac-ottorino-respighi": {
+    "longitude": 11.34278,
+    "latitude": 44.49389,
+    "label": "博洛尼亚",
+    "source": "https://www.wikidata.org/wiki/Q243837#P19",
+    "sourceTitle": "Wikidata · Ottorino Respighi 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1891#P625"
+  },
+  "almanac-bela-bartok": {
+    "longitude": 20.62944,
+    "latitude": 46.07222,
+    "label": "大聖尼古拉",
+    "source": "https://www.wikidata.org/wiki/Q83326#P19",
+    "sourceTitle": "Wikidata · Béla Bartók 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q837161#P625"
+  },
+  "almanac-zoltan-kodaly": {
+    "longitude": 19.69167,
+    "latitude": 46.9075,
+    "label": "凯奇凯梅特",
+    "source": "https://www.wikidata.org/wiki/Q153008#P19",
+    "sourceTitle": "Wikidata · Zoltán Kodály 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q171357#P625"
+  },
+  "almanac-karol-szymanowski": {
+    "longitude": 32.06861,
+    "latitude": 48.96889,
+    "label": "季莫希夫卡",
+    "source": "https://www.wikidata.org/wiki/Q295400#P19",
+    "sourceTitle": "Wikidata · Karol Szymanowski 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3063086#P625"
+  },
+  "almanac-edgard-varese": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q57247#P19",
+    "sourceTitle": "Wikidata · Edgard Varèse 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-anton-webern": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q190933#P19",
+    "sourceTitle": "Wikidata · Anton Webern 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-charles-tomlinson-griffes": {
+    "longitude": -76.80917,
+    "latitude": 42.08528,
+    "label": "埃尔迈拉市",
+    "source": "https://www.wikidata.org/wiki/Q477571#P19",
+    "sourceTitle": "Wikidata · Charles Tomlinson Griffes 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q934135#P625"
+  },
+  "almanac-luigi-russolo": {
+    "longitude": 12.83333,
+    "latitude": 45.78333,
+    "label": "格鲁阿罗港",
+    "source": "https://www.wikidata.org/wiki/Q434916#P19",
+    "sourceTitle": "Wikidata · Luigi Russolo 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q47143#P625"
+  },
+  "almanac-alban-berg": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q78475#P19",
+    "sourceTitle": "Wikidata · Alban Berg 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-paul-wittgenstein": {
+    "longitude": 16.3725,
+    "latitude": 48.20833,
+    "label": "维也纳",
+    "source": "https://www.wikidata.org/wiki/Q170348#P19",
+    "sourceTitle": "Wikidata · Paul Wittgenstein 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1741#P625"
+  },
+  "almanac-heitor-villa-lobos": {
+    "longitude": -43.20556,
+    "latitude": -22.91111,
+    "label": "里约热内卢",
+    "source": "https://www.wikidata.org/wiki/Q203514#P19",
+    "sourceTitle": "Wikidata · Heitor Villa-Lobos 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q8678#P625"
+  },
+  "almanac-nadia-boulanger": {
+    "longitude": 2.33697,
+    "latitude": 48.87828,
+    "label": "巴黎第九区",
+    "source": "https://www.wikidata.org/wiki/Q140619#P19",
+    "sourceTitle": "Wikidata · Nadia Boulanger 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q275118#P625"
+  },
+  "almanac-louis-durey": {
+    "longitude": 2.33223,
+    "latitude": 48.85053,
+    "label": "巴黎第六区",
+    "source": "https://www.wikidata.org/wiki/Q368914#P19",
+    "sourceTitle": "Wikidata · Louis Durey 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q245546#P625"
+  },
+  "almanac-bohuslav-martinu": {
+    "longitude": 16.26548,
+    "latitude": 49.71468,
+    "label": "波利奇卡",
+    "source": "https://www.wikidata.org/wiki/Q223258#P19",
+    "sourceTitle": "Wikidata · Bohuslav Martinů 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1013914#P625"
+  },
+  "almanac-sergei-prokofiev": {
+    "longitude": 37.19056,
+    "latitude": 48.04889,
+    "label": "Sontsivka",
+    "source": "https://www.wikidata.org/wiki/Q49481#P19",
+    "sourceTitle": "Wikidata · Sergei Prokofiev 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q4238606#P625"
+  },
+  "almanac-germaine-tailleferre": {
+    "longitude": 2.48556,
+    "latitude": 48.8025,
+    "label": "圣莫尔-德福塞",
+    "source": "https://www.wikidata.org/wiki/Q376383#P19",
+    "sourceTitle": "Wikidata · Germaine Tailleferre 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q193313#P625"
+  },
+  "almanac-darius-milhaud": {
+    "longitude": 5.37639,
+    "latitude": 43.29667,
+    "label": "马赛",
+    "source": "https://www.wikidata.org/wiki/Q186264#P19",
+    "sourceTitle": "Wikidata · Darius Milhaud 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q23482#P625"
+  },
+  "almanac-arthur-honegger": {
+    "longitude": 0.10806,
+    "latitude": 49.49417,
+    "label": "勒阿弗尔",
+    "source": "https://www.wikidata.org/wiki/Q123164#P19",
+    "sourceTitle": "Wikidata · Arthur Honegger 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q42810#P625"
+  },
+  "almanac-lili-boulanger": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q230412#P19",
+    "sourceTitle": "Wikidata · Lili Boulanger 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-alois-haba": {
+    "longitude": 17.85456,
+    "latitude": 49.22287,
+    "label": "维佐维采",
+    "source": "https://www.wikidata.org/wiki/Q366711#P19",
+    "sourceTitle": "Wikidata · Alois Hába 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1008610#P625"
+  },
+  "almanac-paul-hindemith": {
+    "longitude": 8.91694,
+    "latitude": 50.13278,
+    "label": "哈瑙",
+    "source": "https://www.wikidata.org/wiki/Q57244#P19",
+    "sourceTitle": "Wikidata · Paul Hindemith 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3802#P625"
+  },
+  "almanac-herbert-eimert": {
+    "longitude": 7.86694,
+    "latitude": 49.84694,
+    "label": "巴特克罗伊茨纳赫",
+    "source": "https://www.wikidata.org/wiki/Q318631#P19",
+    "sourceTitle": "Wikidata · Herbert Eimert 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q7047#P625"
+  },
+  "almanac-georges-auric": {
+    "longitude": 3.31944,
+    "latitude": 43.73167,
+    "label": "洛代沃",
+    "source": "https://www.wikidata.org/wiki/Q251818#P19",
+    "sourceTitle": "Wikidata · Georges Auric 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q198650#P625"
+  },
+  "almanac-francis-poulenc": {
+    "longitude": 2.35222,
+    "latitude": 48.85667,
+    "label": "巴黎",
+    "source": "https://www.wikidata.org/wiki/Q191408#P19",
+    "sourceTitle": "Wikidata · Francis Poulenc 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q90#P625"
+  },
+  "almanac-kurt-weill": {
+    "longitude": 12.24611,
+    "latitude": 51.83417,
+    "label": "德绍",
+    "source": "https://www.wikidata.org/wiki/Q55004#P19",
+    "sourceTitle": "Wikidata · Kurt Weill 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q487070#P625"
+  },
+  "almanac-aaron-copland": {
+    "longitude": -73.94972,
+    "latitude": 40.65083,
+    "label": "布鲁克林区",
+    "source": "https://www.wikidata.org/wiki/Q192185#P19",
+    "sourceTitle": "Wikidata · Aaron Copland 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q18419#P625"
+  },
+  "almanac-joaquin-rodrigo": {
+    "longitude": -0.27833,
+    "latitude": 39.68,
+    "label": "萨贡托",
+    "source": "https://www.wikidata.org/wiki/Q151084#P19",
+    "sourceTitle": "Wikidata · Joaquín Rodrigo 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q47483#P625"
+  },
+  "almanac-harry-partch": {
+    "longitude": -122.25,
+    "latitude": 37.8,
+    "label": "奥克兰",
+    "source": "https://www.wikidata.org/wiki/Q201494#P19",
+    "sourceTitle": "Wikidata · Harry Partch 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q17042#P625"
+  },
+  "almanac-william-walton": {
+    "longitude": -2.11833,
+    "latitude": 53.54472,
+    "label": "奥尔德姆",
+    "source": "https://www.wikidata.org/wiki/Q310939#P19",
+    "sourceTitle": "Wikidata · William Walton 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q202628#P625"
+  },
+  "almanac-luigi-dallapiccola": {
+    "longitude": 13.93861,
+    "latitude": 45.23917,
+    "label": "帕津",
+    "source": "https://www.wikidata.org/wiki/Q17575#P19",
+    "sourceTitle": "Wikidata · Luigi Dallapiccola 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q211968#P625"
+  },
+  "almanac-michael-tippett": {
+    "longitude": -0.47611,
+    "latitude": 51.54361,
+    "label": "希灵登区",
+    "source": "https://www.wikidata.org/wiki/Q356499#P19",
+    "sourceTitle": "Wikidata · Michael Tippett 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q205690#P625"
+  },
+  "almanac-dmitri-shostakovich": {
+    "longitude": 30.31667,
+    "latitude": 59.95,
+    "label": "圣彼得堡",
+    "source": "https://www.wikidata.org/wiki/Q80135#P19",
+    "sourceTitle": "Wikidata · Dmitri Shostakovich 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q656#P625"
+  },
+  "almanac-elliott-carter": {
+    "longitude": -73.99417,
+    "latitude": 40.72833,
+    "label": "曼哈顿",
+    "source": "https://www.wikidata.org/wiki/Q318835#P19",
+    "sourceTitle": "Wikidata · Elliott Carter 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q11299#P625"
+  },
+  "almanac-olivier-messiaen": {
+    "longitude": 4.80833,
+    "latitude": 43.94861,
+    "label": "阿维尼翁",
+    "source": "https://www.wikidata.org/wiki/Q151593#P19",
+    "sourceTitle": "Wikidata · Olivier Messiaen 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q6397#P625"
+  },
+  "almanac-samuel-barber": {
+    "longitude": -75.605,
+    "latitude": 39.9586,
+    "label": "威彻斯特",
+    "source": "https://www.wikidata.org/wiki/Q216870#P19",
+    "sourceTitle": "Wikidata · Samuel Barber 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1010244#P625"
+  },
+  "almanac-pierre-schaeffer": {
+    "longitude": 6.18361,
+    "latitude": 48.69278,
+    "label": "南锡",
+    "source": "https://www.wikidata.org/wiki/Q315744#P19",
+    "sourceTitle": "Wikidata · Pierre Schaeffer 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q40898#P625"
+  },
+  "almanac-vladimir-ussachevsky": {
+    "longitude": 119.72927,
+    "latitude": 49.2104,
+    "label": "海拉尔区",
+    "source": "https://www.wikidata.org/wiki/Q1322803#P19",
+    "sourceTitle": "Wikidata · Vladimir Ussachevsky 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q986724#P625"
+  },
+  "almanac-ralph-kirkpatrick": {
+    "longitude": -71.76028,
+    "latitude": 42.525,
+    "label": "萊敏斯特",
+    "source": "https://www.wikidata.org/wiki/Q597101#P19",
+    "sourceTitle": "Wikidata · Ralph Kirkpatrick 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q54185#P625"
+  },
+  "almanac-john-cage": {
+    "longitude": -118.24368,
+    "latitude": 34.05223,
+    "label": "洛杉矶",
+    "source": "https://en.wikipedia.org/wiki/John_Cage",
+    "sourceTitle": "《John Cage》人物传记 · 洛杉矶",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q65#P625"
+  },
+  "almanac-benjamin-britten": {
+    "longitude": 1.75,
+    "latitude": 52.48,
+    "label": "洛斯托夫特",
+    "source": "https://www.wikidata.org/wiki/Q150767#P19",
+    "sourceTitle": "Wikidata · Benjamin Britten 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q986007#P625"
+  },
+  "almanac-witold-lutoslawski": {
+    "longitude": 21.01111,
+    "latitude": 52.23,
+    "label": "华沙",
+    "source": "https://www.wikidata.org/wiki/Q156472#P19",
+    "sourceTitle": "Wikidata · Witold Lutosławski 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q270#P625"
+  },
+  "almanac-milton-babbitt": {
+    "longitude": -75.16361,
+    "latitude": 39.95278,
+    "label": "费城",
+    "source": "https://www.wikidata.org/wiki/Q318518#P19",
+    "sourceTitle": "Wikidata · Milton Babbitt 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1345#P625"
+  },
+  "almanac-alberto-ginastera": {
+    "longitude": -58.38194,
+    "latitude": -34.59972,
+    "label": "布宜诺斯艾利斯",
+    "source": "https://www.wikidata.org/wiki/Q311389#P19",
+    "sourceTitle": "Wikidata · Alberto Ginastera 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q1486#P625"
+  },
+  "almanac-george-rochberg": {
+    "longitude": -74.17222,
+    "latitude": 40.91667,
+    "label": "帕特森",
+    "source": "https://www.wikidata.org/wiki/Q710733#P19",
+    "sourceTitle": "Wikidata · George Rochberg 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q138391#P625"
+  },
+  "almanac-leonard-bernstein": {
+    "longitude": -71.16333,
+    "latitude": 42.70694,
+    "label": "劳伦斯",
+    "source": "https://www.wikidata.org/wiki/Q152505#P19",
+    "sourceTitle": "Wikidata · Leonard Bernstein 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q49163#P625"
+  },
+  "almanac-astor-piazzolla": {
+    "longitude": -57.55,
+    "latitude": -38.0,
+    "label": "马德普拉塔",
+    "source": "https://www.wikidata.org/wiki/Q172505#P19",
+    "sourceTitle": "Wikidata · Astor Piazzolla 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q52607#P625"
+  },
+  "almanac-iannis-xenakis": {
+    "longitude": 27.9575,
+    "latitude": 45.26917,
+    "label": "布勒伊拉",
+    "source": "https://www.wikidata.org/wiki/Q152880#P19",
+    "sourceTitle": "Wikidata · Iannis Xenakis 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q188478#P625"
+  },
+  "almanac-gyorgy-ligeti": {
+    "longitude": 24.27,
+    "latitude": 46.32972,
+    "label": "特尔讷韦尼",
+    "source": "https://www.wikidata.org/wiki/Q154331#P19",
+    "sourceTitle": "Wikidata · György Ligeti 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q754729#P625"
+  },
+  "almanac-luigi-nono": {
+    "longitude": 12.33194,
+    "latitude": 45.43972,
+    "label": "威尼斯",
+    "source": "https://www.wikidata.org/wiki/Q160451#P19",
+    "sourceTitle": "Wikidata · Luigi Nono 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q641#P625"
+  },
+  "almanac-gunther-schuller": {
+    "longitude": -74.00611,
+    "latitude": 40.71278,
+    "label": "纽约",
+    "source": "https://www.wikidata.org/wiki/Q704154#P19",
+    "sourceTitle": "Wikidata · Gunther Schuller 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q60#P625"
+  },
+  "almanac-luciano-berio": {
+    "longitude": 8.04113,
+    "latitude": 43.8889,
+    "label": "奥内利亚",
+    "source": "https://www.wikidata.org/wiki/Q221450#P19",
+    "sourceTitle": "Wikidata · Luciano Berio 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2119652#P625"
+  },
+  "almanac-pierre-boulez": {
+    "longitude": 4.06528,
+    "latitude": 45.6075,
+    "label": "蒙布里松",
+    "source": "https://www.wikidata.org/wiki/Q156193#P19",
+    "sourceTitle": "Wikidata · Pierre Boulez 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q213288#P625"
+  },
+  "almanac-hans-werner-henze": {
+    "longitude": 8.38333,
+    "latitude": 51.9,
+    "label": "居特斯洛",
+    "source": "https://www.wikidata.org/wiki/Q76915#P19",
+    "sourceTitle": "Wikidata · Hans Werner Henze 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3771#P625"
+  },
+  "almanac-karlheinz-stockhausen": {
+    "longitude": 6.71988,
+    "latitude": 50.88512,
+    "label": "Mödrath castle",
+    "source": "https://www.wikidata.org/wiki/Q154556#P19",
+    "sourceTitle": "Wikidata · Karlheinz Stockhausen 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q47461274#P625"
+  },
+  "almanac-george-crumb": {
+    "longitude": -81.63333,
+    "latitude": 38.34722,
+    "label": "查尔斯顿",
+    "source": "https://www.wikidata.org/wiki/Q356804#P19",
+    "sourceTitle": "Wikidata · George Crumb 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q44564#P625"
+  },
+  "almanac-krzysztof-penderecki": {
+    "longitude": 21.41169,
+    "latitude": 50.05168,
+    "label": "登比察",
+    "source": "https://www.wikidata.org/wiki/Q153469#P19",
+    "sourceTitle": "Wikidata · Krzysztof Penderecki 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q947404#P625"
+  },
+  "almanac-la-monte-young": {
+    "longitude": -111.38611,
+    "latitude": 42.33972,
+    "label": "伯恩",
+    "source": "https://www.wikidata.org/wiki/Q432822#P19",
+    "sourceTitle": "Wikidata · La Monte Young 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q935598#P625"
+  },
+  "almanac-terry-riley": {
+    "longitude": -120.95389,
+    "latitude": 39.09722,
+    "label": "科尔法克斯",
+    "source": "https://www.wikidata.org/wiki/Q365243#P19",
+    "sourceTitle": "Wikidata · Terry Riley 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q2190495#P625"
+  },
+  "almanac-arvo-part": {
+    "longitude": 25.56667,
+    "latitude": 58.88333,
+    "label": "派德",
+    "source": "https://www.wikidata.org/wiki/Q189534#P19",
+    "sourceTitle": "Wikidata · Arvo Pärt 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q45114#P625"
+  },
+  "almanac-steve-reich": {
+    "longitude": -74.00611,
+    "latitude": 40.71278,
+    "label": "纽约",
+    "source": "https://www.wikidata.org/wiki/Q262791#P19",
+    "sourceTitle": "Wikidata · Steve Reich 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q60#P625"
+  },
+  "almanac-philip-glass": {
+    "longitude": -76.615,
+    "latitude": 39.28639,
+    "label": "巴尔的摩",
+    "source": "https://www.wikidata.org/wiki/Q189729#P19",
+    "sourceTitle": "Wikidata · Philip Glass 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q5092#P625"
+  },
+  "almanac-john-adams": {
+    "longitude": -71.79889,
+    "latitude": 42.27139,
+    "label": "伍斯特",
+    "source": "https://www.wikidata.org/wiki/Q84114#P19",
+    "sourceTitle": "Wikidata · John Adams 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q49179#P625"
+  },
+  "almanac-sandor-reschofsky": {
+    "longitude": 21.23,
+    "latitude": 45.75972,
+    "label": "蒂米什瓦拉",
+    "source": "https://www.wikidata.org/wiki/Q1332401#P19",
+    "sourceTitle": "Wikidata · Sándor Reschofsky 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q83404#P625"
+  },
+  "almanac-johannes-zumpe": {
+    "longitude": 10.99028,
+    "latitude": 49.47833,
+    "label": "菲尔特",
+    "source": "https://www.wikidata.org/wiki/Q3815962#P19",
+    "sourceTitle": "Wikidata · Johannes Zumpe 出生地",
+    "coordinateSource": "https://www.wikidata.org/wiki/Q3075#P625"
+  }
+}

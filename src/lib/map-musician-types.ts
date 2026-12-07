@@ -14,7 +14,9 @@ export interface MapMusician extends Composer {
   avatar_file_id: string | null
 }
 
-export type MapMusicianInput = Omit<Composer, 'id' | 'avatar'> & {
+export type MapMusicianInput = Omit<Composer, 'id' | 'avatar' | 'almanac' | 'portrait'> & {
+  x: number
+  y: number
   map_kind: MapKind
   avatar_file_id: string | null
   avatar_receipt?: string

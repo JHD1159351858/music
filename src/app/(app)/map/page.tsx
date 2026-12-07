@@ -7,6 +7,7 @@ import { ChatPanel } from '@/components/chat-panel'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { MusicWorldViewport } from '@/components/map/music-world-viewport'
+import { AlmanacDetails, WesternMusicianDirectory } from '@/components/map/western-musician-directory'
 import { MapMusicianEditor, type MapMusicianDraft } from '@/components/map/map-musician-editor'
 import type { MapPoint } from '@/components/map/map-viewport-math'
 import { CHINA_MAP_REVISION, WESTERN_MAP_REVISION, type MapKind, type MapMusician, type MapRevision } from '@/lib/map-musician-types'
@@ -171,6 +172,9 @@ export default function MusicMapPage() {
         ))}
       </nav>
 
+      {map === 'europe' && !placement && !loading && !loadError && <WesternMusicianDirectory key={era} people={composers} era={era} selectedId={activeId}
+        onSelect={person => { setEra(person.era); selectMusician(person.id) }} />}
+
       <section aria-label="音乐史地图与人物资料" className="overflow-hidden rounded-xl border border-border bg-card">
         <ResizablePanelGroup orientation="horizontal" className={cn('!block !h-auto lg:!flex', map === 'china' ? 'lg:!h-[clamp(34rem,65dvh,49rem)]' : 'lg:!h-[clamp(36rem,calc(100dvh-18rem),60rem)]')}>
           <ResizablePanel id="music-history-map" defaultSize="66.67%" minSize="30%" className="lg:h-full">
@@ -181,7 +185,7 @@ export default function MusicMapPage() {
 
           <ResizableHandle withHandle aria-label="调整地图与 AI 对话宽度" className="hidden w-2 shrink-0 bg-border/60 transition-colors hover:bg-primary/30 lg:flex" />
           <ResizablePanel id="music-history-details" defaultSize="33.33%" minSize="30%" className="lg:h-full">
-          <aside role="region" aria-label="人物资料" className="min-w-0 border-t border-border bg-card p-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 xl:p-6">
+          <aside id="music-history-profile" tabIndex={-1} role="region" aria-label="人物资料" className="min-w-0 border-t border-border bg-card p-5 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:overflow-y-auto lg:border-t-0 xl:p-6">
             {active ? (
               <>
                 <div className="flex shrink-0 items-center gap-3 border-b border-border pb-4">
@@ -190,13 +194,13 @@ export default function MusicMapPage() {
                   <div className="min-w-0">
                     <h2 className="break-words font-serif text-xl font-semibold text-foreground">{active.name}</h2>
                     <p className="mt-1 text-xs text-muted-foreground">{active.years}</p>
-                    <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{active.region}</p>
-                    <p className="mt-1 inline-flex items-center gap-1 break-words text-xs leading-relaxed text-primary"><MapPin className="size-3 shrink-0" />{active.locationKind === 'birthplace' ? '出生地' : active.locationKind === 'associated' ? '传说关联地' : '教师选定地点'}：{active.locationLabel ?? active.region}</p>
+                    {active.region !== active.almanac?.country && <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{active.region}</p>}
+                    {(active.locationKind || active.origin === 'custom') && <p className="mt-1 inline-flex items-center gap-1 break-words text-xs leading-relaxed text-primary"><MapPin className="size-3 shrink-0" />{active.locationKind === 'birthplace' ? '出生地' : active.locationKind === 'associated' ? '传说关联地' : '教师选定地点'}：{active.locationLabel ?? active.region}</p>}
                   </div>
                 </div>
 
                 {canManage && <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!!placement} onClick={() => {
-                  if (needsNewPoint) setPlacement({ musician: active })
+                  if (needsNewPoint || active.x == null || active.y == null) setPlacement({ musician: active })
                   else setEditor({ musician: active, point: { x: active.x, y: active.y }, pointRevision: active.map_revision })
                 }}><Pencil />{needsNewPoint ? '重新定位' : '编辑音乐家'}</Button><Button variant="ghost" size="sm" disabled={!!placement} onClick={() => { if (!placement) { setDeleteTarget(active); setDeleteError('') } }}><Trash2 />删除音乐家</Button></div>}
 
@@ -207,18 +211,19 @@ export default function MusicMapPage() {
                       key={active.id}
                       className="h-[460px] lg:h-auto lg:flex-1"
                       context={{ kind: 'composer', composerId: active.id }}
-                      autoPrompt={`请介绍${map === 'china' ? '中国音乐家' : '作曲家'}${active.name}：生平、创作经历与作品信息、代表作，以及代表作的时代背景。`}
+                      autoPrompt={`请介绍${map === 'china' ? '中国音乐家' : '西方音乐家'}${active.name}：生平、音乐贡献、代表作，以及代表作的时代背景。`}
                       placeholder={`继续了解${active.name}…`}
                     />
                   </div>
                 ) : (
                   <div className="space-y-4 pt-4">
-                    <p className="break-words text-sm leading-relaxed text-foreground/90">{active.intro}</p>
-                    {active.works && <div>
+                    {active.almanac && <AlmanacDetails person={active} />}
+                    {active.intro && active.intro !== active.almanac?.role && <p className="break-words text-sm leading-relaxed text-foreground/90">{active.intro}</p>}
+                    {active.works && active.works !== active.almanac?.works && <div>
                       <h3 className="mb-1.5 text-xs font-medium text-primary">代表作与音乐贡献</h3>
                       <p className="break-words text-sm leading-relaxed text-muted-foreground">{active.works}</p>
                     </div>}
-                    {active.note && <p className="flex gap-2 rounded-lg bg-primary/8 p-3 text-xs leading-relaxed text-foreground/80">
+                    {active.note && active.note !== active.almanac?.notes && <p className="flex gap-2 rounded-lg bg-primary/8 p-3 text-xs leading-relaxed text-foreground/80">
                       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                       <span className="min-w-0 break-words">{active.note}</span>
                     </p>}
@@ -235,7 +240,7 @@ export default function MusicMapPage() {
                 <Globe2 className="mb-5 h-9 w-9 text-primary/60" />
                 <p className="text-xs text-primary">{currentEra?.span}</p>
                 <h2 className="mt-2 font-serif text-2xl font-semibold text-foreground">从一位音乐家开始</h2>
-                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">选择地图上的人物标记，在这里阅读人物简介、代表作与资料来源，也可以继续向知音提问。</p>
+                <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{map === 'europe' ? '从名录或地图中选择音乐家' : '选择地图上的人物标记'}，在这里阅读人物简介、代表作与资料来源，也可以继续向知音提问。</p>
                 <p className="mt-5 text-xs text-muted-foreground">{loading || loadError ? '音乐家资料尚未载入' : `当前时代收录 ${litIds.size} 位音乐人物`}</p>
               </div>
             )}
@@ -243,7 +248,7 @@ export default function MusicMapPage() {
           </ResizablePanel>
         </ResizablePanelGroup>
 
-        <div className="border-t border-border bg-muted/15 px-5 py-4 xl:px-6">
+        {(map === 'china' || currentEra?.chinaContext) && <div className="border-t border-border bg-muted/15 px-5 py-4 xl:px-6">
           <div className="flex items-center gap-2 text-primary"><BookOpen className="h-4 w-4" /><h2 className="text-sm font-medium">{currentEra?.label}{map === 'europe' ? ' · 同期中国音乐' : ' · 音乐人物'}</h2></div>
           {map === 'europe' ? <><p className="mt-2 text-sm leading-relaxed text-muted-foreground">{currentEra?.chinaContext}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">{currentEra?.sources?.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:underline">{source.title}<ExternalLink className="h-3 w-3 shrink-0" /></a>)}</div></> : <>
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">地图按时间线筛选人物。可考人物优先标注出生地，传说人物与教师自建人物会明确标注地点性质。</p>
@@ -253,7 +258,7 @@ export default function MusicMapPage() {
               </Button>)}
             </div>
           </>}
-        </div>
+        </div>}
       </section>
       {editor && <MapMusicianEditor musician={editor.musician} userId={user.id} mapKind={map} era={era} point={editor.point} pointRevision={editor.pointRevision} initialDraft={editor.draft} onCancel={() => setEditor(null)} onSaved={saveMusician} onReselect={draft => { setPlacement({ musician: editor.musician, draft }); setEditor(null) }} />}
       <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !deleteBusy.current) setDeleteTarget(null) }}>

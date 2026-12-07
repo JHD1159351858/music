@@ -1,9 +1,60 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CHINA_COMPOSERS, CHINA_ERAS, EUROPE_COMPOSERS, EUROPE_ERAS } from './composers'
 
-test('each music history profile has traceable HTTPS references', () => {
-  for (const composer of [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS]) {
+const existingWesternIds = ['bach', 'mozart', 'beethoven', 'chopin', 'debussy', 'stravinsky', 'gershwin']
+const locatedProfiles = [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS.filter(person => existingWesternIds.includes(person.id))]
+
+test('the full western almanac is built in once, including previously mapped musicians', () => {
+  assert.equal(EUROPE_COMPOSERS.length, 277)
+  assert.equal(new Set(EUROPE_COMPOSERS.map(person => person.id)).size, 277)
+  assert.equal(new Set(EUROPE_COMPOSERS.map(person => person.almanac?.originalName)).size, 277)
+  assert.deepEqual(EUROPE_ERAS.map(era => EUROPE_COMPOSERS.filter(person => person.era === era.id).length), [44, 50, 41, 61, 10, 71])
+  for (const person of EUROPE_COMPOSERS) {
+    assert.ok(person.almanac?.name && person.almanac.originalName && person.almanac.country)
+    if (!existingWesternIds.includes(person.id)) {
+      assert.equal(person.x, undefined)
+      assert.equal(person.y, undefined)
+      if (person.locationKind === 'birthplace') {
+        assert.ok(Number.isFinite(person.longitude) && Number.isFinite(person.latitude))
+        assert.ok(person.locationLabel && person.sources.some(source => source.supportsLocation))
+      } else {
+        assert.equal(person.longitude, undefined)
+        assert.equal(person.latitude, undefined)
+      }
+    }
+  }
+  const unknown = EUROPE_COMPOSERS.find(person => person.almanac?.originalName === 'Johannes Zumpe')
+  assert.ok(unknown && unknown.almanac)
+  assert.equal(unknown.almanac.birthYear, null)
+  assert.equal(unknown.almanac.deathYear, null)
+  assert.equal(unknown.years, '生卒年未载')
+  assert.equal(EUROPE_COMPOSERS.find(person => person.id === 'debussy')?.era, 'impressionist')
+})
+
+test('western map portraits use credited local images and linked birthplaces have valid coordinates', () => {
+  for (const era of EUROPE_ERAS) {
+    assert.ok(EUROPE_COMPOSERS.some(person => person.era === era.id && person.portrait), era.label)
+  }
+  for (const person of EUROPE_COMPOSERS) {
+    if (person.portrait) {
+      assert.equal(person.portrait.image, person.avatar)
+      assert.match(person.avatar, /^\/avatars\/western\/[a-z0-9-]+\.webp$/)
+      assert.equal(readFileSync('public' + person.avatar).toString('ascii', 8, 12), 'WEBP')
+      assert.ok(person.portrait.credit.trim() && person.portrait.license.trim())
+      assert.equal(new URL(person.portrait.source).protocol, 'https:')
+    }
+    if (person.longitude !== undefined || person.latitude !== undefined) {
+      assert.ok(person.longitude !== undefined && Math.abs(person.longitude) <= 180)
+      assert.ok(person.latitude !== undefined && Math.abs(person.latitude) <= 90)
+      assert.ok(person.locationLabel && person.sources.some(source => source.supportsLocation && new URL(source.url).protocol === 'https:'))
+    }
+  }
+})
+
+test('each original mapped profile retains its traceable HTTPS references', () => {
+  for (const composer of locatedProfiles) {
     assert.ok('sources' in composer && Array.isArray(composer.sources) && composer.sources.length > 0, `${composer.name} 缺少史实来源`)
     for (const source of composer.sources as Array<{ title: string; url: string }>) {
       assert.ok(source.title.trim())
@@ -12,8 +63,8 @@ test('each music history profile has traceable HTTPS references', () => {
   }
 })
 
-test('built-in profiles have a cited, bounded world location', () => {
-  for (const composer of [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS]) {
+test('mapped profiles have a cited, bounded world location', () => {
+  for (const composer of locatedProfiles) {
     assert.ok(composer.locationLabel?.trim(), `${composer.name} 缺少地图地点说明`)
     assert.ok(composer.locationKind === 'birthplace' || composer.locationKind === 'associated')
     assert.ok(typeof composer.longitude === 'number' && composer.longitude >= -180 && composer.longitude <= 180, `${composer.name} 经度越界`)
@@ -28,7 +79,9 @@ test('western history includes a sourced composer born outside Europe', () => {
 
 test('China eras all contain a profile and Europe eras include sourced Chinese context', () => {
   for (const era of CHINA_ERAS) assert.ok(CHINA_COMPOSERS.some(composer => composer.era === era.id), `${era.label} 尚无人选`)
-  for (const era of EUROPE_ERAS) {
+  for (const id of ['baroque', 'classical', 'romantic', 'modern20']) {
+    const era = EUROPE_ERAS.find(item => item.id === id)
+    assert.ok(era)
     assert.ok('chinaContext' in era && typeof era.chinaContext === 'string' && era.chinaContext.trim())
     assert.ok('sources' in era && Array.isArray(era.sources) && era.sources.length > 0)
   }
@@ -48,11 +101,10 @@ test('representative locations fall in their regions on the map', () => {
     { id: 'debussy', label: '巴黎／法国', bounds: [31, 40, 61, 73] },
     { id: 'stravinsky', label: '俄罗斯西部', bounds: [57, 64, 32, 42] },
   ]
-  const composers = [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS]
   for (const { id, label, bounds: [left, right, top, bottom] } of regions) {
-    const composer = composers.find(item => item.id === id)
-    assert.ok(composer)
+    const composer = locatedProfiles.find(item => item.id === id)
+    assert.ok(composer && composer.x !== undefined && composer.y !== undefined)
     assert.ok(composer.x >= left && composer.x <= right && composer.y >= top && composer.y <= bottom, `${composer.name} 应位于${label}的底图范围`)
   }
-  for (const composer of composers) assert.ok(composer.x >= 0 && composer.x <= 100 && composer.y >= 0 && composer.y <= 100)
+  for (const composer of locatedProfiles) assert.ok(composer.x !== undefined && composer.y !== undefined && composer.x >= 0 && composer.x <= 100 && composer.y >= 0 && composer.y <= 100)
 })

@@ -7,11 +7,13 @@ import { BookOpen, ExternalLink, Pause, Play, X } from 'lucide-react'
 import { usePracticeReminder, watchIdle } from '@/components/home/use-practice-reminder'
 import { useUser } from '@/lib/user-context'
 import type { CourseKnowledge } from '@/lib/course-knowledge'
-import { ChatPanel } from '@/components/chat-panel'
+import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { teachingApi, errorMessage } from '@/components/teaching/api'
+
+const ChatPanel = dynamic(() => import('@/components/chat-panel').then(module => module.ChatPanel))
 
 export function openCourseAssistant() {
   window.dispatchEvent(new Event('zhiyin:open-assistant'))

@@ -11,7 +11,7 @@ import { SCORE_PERIODS, SCORE_STYLES, SCORE_TYPES, scoreClassificationValue } fr
 import { getScorePages } from '@/lib/score-pages'
 import { ScoreEditor } from '@/components/practice/score-editor'
 import { ScorePreview } from '@/components/practice/score-preview'
-import { ScoreCover } from '@/components/practice/score-cover'
+import { ScoreCover, ScoreHeroCover } from '@/components/practice/score-cover'
 import { atlasLabel, ScoreAtlas, UNLISTED_PERIOD } from '@/components/practice/score-atlas'
 import { ScoreDownloadButton } from '@/components/practice/score-download-button'
 import { matchesScoreQuery } from '@/lib/score-search'
@@ -144,20 +144,22 @@ function PracticeContent() {
         <div><p className="mb-2 text-xs tracking-[0.24em] text-primary">REPERTOIRE & PRACTICE</p><h1 className="font-serif text-3xl font-semibold text-foreground">曲库选谱</h1><p className="mt-2 text-sm text-muted-foreground">{isTeacher ? '整理课堂曲目，为每次练习留下一份清晰指引。' : '挑一首心仪的曲子，让今天的练习从这里开始。'}</p></div>
         <div className="flex flex-wrap gap-2"><Button onClick={() => setEditor({ score: null })} className="gap-2"><Upload className="h-4 w-4" />{isTeacher ? '上传 / 批量上传' : '上传个人琴谱'}</Button>{!isTeacher && <Button asChild variant="outline" className="gap-2"><a href="https://imslp.org" target="_blank" rel="noopener noreferrer">查询曲库<ExternalLink className="h-4 w-4" /></a></Button>}</div>
       </header>
-      {!loading && !error && activeTab !== 'history' && <ScoreAtlas scope={activeTab === 'personal' ? '个人琴谱' : activeTab === 'queue' ? '我要练' : '琴谱库'}
-        catalog={catalog} candidates={candidates} matchedCount={filtered.length} composer={composer} period={period}
-        onComposer={setComposer} onPeriod={setPeriod} />}
+      {!loading && activeTab !== 'history' && <div className="score-overview">
+        {!error && <ScoreAtlas scope={activeTab === 'personal' ? '个人琴谱' : activeTab === 'queue' ? '我要练' : '琴谱库'}
+          catalog={catalog} candidates={candidates} matchedCount={filtered.length} composer={composer} period={period}
+          onComposer={setComposer} onPeriod={setPeriod} />}
+        <section aria-label="选中曲目展示" className={`repertoire-hero${selectedScore ? '' : ' repertoire-hero-empty'}`}>
+          <ScoreHeroCover score={selectedScore ?? {}} />
+          <div className="repertoire-hero-copy">
+            <p className="text-[11px] tracking-[.2em] text-primary">{selectedScore ? 'SELECTED REPERTOIRE' : 'YOUR MUSIC JOURNEY'}</p>
+            <h2 aria-live="polite">{selectedScore?.title ?? '从一首心仪的曲子开始'}</h2>
+            <p className="text-sm text-muted-foreground">{selectedScore?.composer ?? '上传个人琴谱，或从曲谱库选择曲目，开始今天的练习。'}</p>
+            {selectedScore && <><div className="mt-4 flex flex-wrap gap-2"><Badge variant="outline">{scoreClassificationValue(SCORE_TYPES, selectedScore.score_type) ?? '类型未设置'}</Badge><Badge variant="outline">{scoreClassificationValue(SCORE_PERIODS, selectedScore.period) ?? '时期未设置'}</Badge><Badge variant="outline">{selectedScore.score_style ? `风格 · ${selectedScore.score_style}` : '风格未设置'}</Badge></div>{selectedScore.tips && <p className="line-clamp-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{selectedScore.tips}</p>}<div className="mt-6 flex flex-wrap gap-2"><Button asChild><Link href={`/practice/session/${selectedScore.id}`}><Play className="size-4" />{isTeacher ? '试练' : '开始练习'}</Link></Button><Button variant="outline" disabled={busyId === selectedScore.id} onClick={() => void toggleQueue(selectedScore)}>{queuedIds.has(selectedScore.id) ? <Check className="size-4" /> : <Plus className="size-4" />}{queuedIds.has(selectedScore.id) ? '移出列表' : '我要练'}</Button><Button variant="ghost" onClick={() => setPreview(selectedScore)} aria-label={`查看选中曲目${selectedScore.title}琴谱`}><Eye className="size-4" /><span className="sr-only">查看琴谱</span></Button></div></>}
+          </div>
+          {selectedScore && <div className="repertoire-hero-cover-title" aria-hidden><strong>{selectedScore.title}</strong><span>{selectedScore.composer}</span></div>}
+        </section>
+      </div>}
       {!isTeacher && <SemesterGoals userId={user.id} isTeacher={false} compact />}
-      {!loading && activeTab !== 'history' && <section aria-label="选中曲目展示" className={`repertoire-hero${selectedScore ? '' : ' repertoire-hero-empty'}`}>
-        <div className="repertoire-hero-image"><ScoreCover score={selectedScore ?? {}} priority /></div>
-        <div className="repertoire-hero-copy">
-          <p className="text-[11px] tracking-[.2em] text-primary">{selectedScore ? 'SELECTED REPERTOIRE' : 'YOUR MUSIC JOURNEY'}</p>
-          <h2 aria-live="polite">{selectedScore?.title ?? '从一首心仪的曲子开始'}</h2>
-          <p className="text-sm text-muted-foreground">{selectedScore?.composer ?? '上传个人琴谱，或从曲谱库选择曲目，开始今天的练习。'}</p>
-          {selectedScore && <><div className="mt-4 flex flex-wrap gap-2"><Badge variant="outline">{scoreClassificationValue(SCORE_TYPES, selectedScore.score_type) ?? '类型未设置'}</Badge><Badge variant="outline">{scoreClassificationValue(SCORE_PERIODS, selectedScore.period) ?? '时期未设置'}</Badge><Badge variant="outline">{selectedScore.score_style ? `风格 · ${selectedScore.score_style}` : '风格未设置'}</Badge></div>{selectedScore.tips && <p className="line-clamp-2 max-w-sm text-xs leading-relaxed text-muted-foreground">{selectedScore.tips}</p>}<div className="mt-6 flex flex-wrap gap-2"><Button asChild><Link href={`/practice/session/${selectedScore.id}`}><Play className="size-4" />{isTeacher ? '试练' : '开始练习'}</Link></Button><Button variant="outline" disabled={busyId === selectedScore.id} onClick={() => void toggleQueue(selectedScore)}>{queuedIds.has(selectedScore.id) ? <Check className="size-4" /> : <Plus className="size-4" />}{queuedIds.has(selectedScore.id) ? '移出列表' : '我要练'}</Button><Button variant="ghost" onClick={() => setPreview(selectedScore)} aria-label={`查看选中曲目${selectedScore.title}琴谱`}><Eye className="size-4" /><span className="sr-only">查看琴谱</span></Button></div></>}
-        </div>
-        {selectedScore && <div className="repertoire-hero-cover-title" aria-hidden><strong>{selectedScore.title}</strong><span>{selectedScore.composer}</span></div>}
-      </section>}
       <Tabs value={activeTab} onValueChange={(tab) => router.replace(tab === 'library' ? '/practice' : `/practice?tab=${tab}`, { scroll: false })} className="repertoire-tabs gap-6">
         <TabsList className="h-auto min-h-11 w-full flex-wrap justify-start sm:w-fit"><TabsTrigger value="library" className="gap-2 px-4"><BookOpen className="h-4 w-4" />琴谱库<span className="text-xs text-muted-foreground">{scores.filter(score => score.source !== 'student').length}</span></TabsTrigger><TabsTrigger value="queue" className="gap-2 px-4"><ListMusic className="h-4 w-4" />我要练<span className="text-xs text-muted-foreground">{queue.length}</span></TabsTrigger>{!isTeacher && <TabsTrigger value="personal" className="gap-2 px-4"><FileMusic className="h-4 w-4" />个人琴谱</TabsTrigger>}<TabsTrigger value="history" className="gap-2 px-4"><Clock3 className="h-4 w-4" />练习档案</TabsTrigger></TabsList>
         {error && <div role="alert" className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"><p>{error}</p><Button size="sm" variant="outline" onClick={() => void load()}>重新加载</Button></div>}

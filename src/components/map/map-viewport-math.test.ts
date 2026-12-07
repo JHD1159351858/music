@@ -66,3 +66,11 @@ test('nearby portraits separate in screen space while distant portraits stay ove
   }
   assert.deepEqual(math.placeMapPortraits([points[0], points[2]], fitted, 3), [{ x: 0, y: 0 }, { x: 0, y: 0 }])
 })
+
+test('country-group portraits remain independently clickable on a compact European map', () => {
+  const points = Array.from({ length: 12 }, () => ({ x: 50, y: 50 }))
+  const offsets = math.placeMapPortraits(points, { width: 340, height: 200 }, 1, true)
+  for (const [index, point] of offsets.entries()) {
+    for (const other of offsets.slice(0, index)) assert.ok(Math.hypot(point.x - other.x, point.y - other.y) >= 44)
+  }
+})

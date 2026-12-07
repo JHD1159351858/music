@@ -8,7 +8,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { POST } from '../app/api/chat/route'
 import { AUTH_SESSION_COOKIE, signAuthToken } from './auth-session'
-import { CHINA_COMPOSERS } from './composers'
+import { ALMANAC_TITLE, CHINA_COMPOSERS, EUROPE_COMPOSERS } from './composers'
 import { createLocalDatabaseClient } from './local-database'
 
 test('chat grounds custom and builtin people by server ID and sends only music material to a local model fixture', async () => {
@@ -54,13 +54,19 @@ test('chat grounds custom and builtin people by server ID and sends only music m
     await chat({ kind: 'composer', composerId: CHINA_COMPOSERS[0].id, name: '另一个伪造姓名' })
     assert.equal(prompts.length, 2)
     assert.ok(prompts[1].includes(CHINA_COMPOSERS[0].intro))
+    const entry = EUROPE_COMPOSERS.find(person => person.almanac?.originalName === 'John Dunstable')
+    assert.ok(entry?.almanac)
+    const response = await chat({ kind: 'composer', composerId: entry.id })
+    assert.ok(response.includes(ALMANAC_TITLE))
+    assert.ok(prompts[2].includes(entry.almanac.originalName))
+    assert.ok(prompts[2].includes(entry.almanac.works))
     const byName = await chat({ kind: 'composer', name: CHINA_COMPOSERS[0].name })
     assert.match(byName, /超出已收录范围/)
-    assert.equal(prompts.length, 2)
+    assert.equal(prompts.length, 3)
     await db.from('map_musicians').delete().eq('id', 'custom-chat-person')
     const deleted = await chat({ kind: 'composer', composerId: 'custom-chat-person', name: '教师登记人物' })
     assert.match(deleted, /超出已收录范围/)
-    assert.equal(prompts.length, 2)
+    assert.equal(prompts.length, 3)
   } finally {
     await new Promise<void>(resolve => server.close(() => resolve()))
     for (const key of keys) {

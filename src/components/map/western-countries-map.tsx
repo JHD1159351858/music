@@ -1,13 +1,14 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import type { MapMusician } from '@/lib/map-musician-types'
 import { MusicMapViewport } from './music-map-viewport'
 import { MapPortraits } from './map-portraits'
 import { placeMapPortraits, type MapPoint, type MapSize } from './map-viewport-math'
-import { countryContainsPoint, westernMapPoint, westernRegionContains, westernRegionPointToWorld, type WesternCountry, type WesternMapData, type WesternRegion } from './world-map-math'
+import { groupWesternMusicians, westernPortraitMarkers, westernRegionPointToWorld, type PlacedMusician, type WesternCountry, type WesternMapData, type WesternRegion } from './world-map-math'
 import styles from './music-world-viewport.module.css'
 
 const regionOptions: { id: WesternRegion; label: string }[] = [
@@ -28,9 +29,8 @@ function countryPath(country: WesternCountry): string {
   return country.polygons.flatMap(polygon => polygon.map(ring => 'M' + ring.map(point => point.join(',')).join('L') + 'Z')).join('')
 }
 
-function placeCountryLabels(countries: WesternCountry[], portraits: MapMusician[], fitted: MapSize, zoom: number, selected: string | null, selectedId: string | null) {
+function placeCountryLabels(countries: WesternCountry[], portraits: PlacedMusician[], offsets: MapPoint[], fitted: MapSize, zoom: number, selected: string | null, selectedId: string | null) {
   const width = fitted.width * zoom, height = fitted.height * zoom
-  const offsets = placeMapPortraits(portraits, fitted, zoom)
   const occupied = portraits.map((point, index) => ({
     left: point.x / 100 * width + offsets[index].x - 26,
     top: point.y / 100 * height + offsets[index].y - 26,
@@ -69,11 +69,9 @@ export function WesternCountriesMap({ era, people, selectedId, onSelect, selecti
   const [data, setData] = useState<RegionData | null>(null)
   const [loadError, setLoadError] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const [region, setRegion] = useState<WesternRegion>(() => {
-    const selected = people.find(person => person.id === selectedId)
-    if (selected && !westernRegionContains(selected, 'europe')) return westernRegionContains(selected, 'americas') ? 'americas' : 'world'
-    return 'europe'
-  })
+  const [region, setRegion] = useState<WesternRegion>('europe')
+  const [viewReset, setViewReset] = useState(0)
+  const lastSelection = useRef<string | null>(null)
   const [countryId, setCountryId] = useState<string | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -87,51 +85,94 @@ export function WesternCountriesMap({ era, people, selectedId, onSelect, selecti
     return () => controller.abort()
   }, [attempt])
   const map = data?.[region]
-  const portraits = useMemo(() => people.filter(person => westernRegionContains(person, region)).map(person => ({ ...person, ...westernMapPoint(person, region) })), [people, region])
+  const groups = useMemo(() => data && {
+    europe: groupWesternMusicians(people, 'europe', data.europe, data.world),
+    americas: groupWesternMusicians(people, 'americas', data.americas, data.world),
+    world: groupWesternMusicians(people, 'world', data.world, data.world),
+  }, [data, people])
   const paths = useMemo(() => map?.countries.map(country => ({ country, path: countryPath(country) })) ?? [], [map])
   const selectedCountry = map?.countries.find(country => country.id === countryId)
-  const countryPeople = selectedCountry ? portraits.filter(person => countryContainsPoint(selectedCountry, person)) : []
   const selectCountry = (id: string) => setCountryId(current => current === id ? null : id)
+  useEffect(() => {
+    if (!groups || lastSelection.current === selectedId) return
+    lastSelection.current = selectedId
+    if (!selectedId || selectingPoint) return
+    // Restore the full frame if a directory choice was outside a prior pan/zoom.
+    setViewReset(version => version + 1)
+    const frames: WesternRegion[] = [region, 'europe', 'americas', 'world']
+    const target = frames.find(frame => groups[frame].portraits.some(person => person.id === selectedId)) ??
+      frames.find(frame => [...groups[frame].byCountry.values()].some(members => members.some(person => person.id === selectedId)))
+    if (target && target !== region) { setRegion(target); setCountryId(null) }
+    else if (countryId && !groups[region].byCountry.get(countryId)?.some(person => person.id === selectedId)) setCountryId(null)
+  }, [selectedId, region, countryId, groups, selectingPoint])
 
-  if (!map) return <div className="grid h-[360px] place-items-center text-sm text-muted-foreground sm:h-[480px] lg:h-full">
+  function selectMapMember(person: string) {
+    lastSelection.current = person
+    onSelect(person)
+  }
+  function selectCountryMember(country: string, person: string) {
+    setCountryId(country)
+    selectMapMember(person)
+  }
+
+  if (!map || !groups) return <div className="grid h-[360px] place-items-center text-sm text-muted-foreground sm:h-[480px] lg:h-full">
     {loadError ? <div className="space-y-3 text-center" role="alert"><p>国家地图加载失败</p><Button variant="outline" size="sm" onClick={() => { setLoadError(false); setAttempt(value => value + 1) }}>重试</Button></div> : <p role="status">正在加载国家地图…</p>}
   </div>
+  const { byCountry } = groups[region]
+  const countryPeople = selectedCountry ? byCountry.get(selectedCountry.id) ?? [] : []
+  const locatedIds = new Set(groups.world.portraits.map(person => person.id))
+  for (const members of groups.world.byCountry.values()) for (const person of members) locatedIds.add(person.id)
+  const unplaced = people.filter(person => !locatedIds.has(person.id))
+  const unplacedSelection = unplaced.find(person => person.id === selectedId)
 
-  return <MusicMapViewport key={region} title="西方音乐地图" era={era} imageSize={map}
+  return <MusicMapViewport key={region + ':' + viewReset} title="西方音乐地图" era={era} imageSize={map}
     selectingPoint={selectingPoint} onSelectPoint={point => onSelectPoint?.(westernRegionPointToWorld(point, region))}
     tools={<div className="flex flex-wrap items-center gap-1" aria-label="西方地图区域">
       {regionOptions.map(option => <Button key={option.id} variant={option.id === region ? 'default' : 'ghost'} size="sm"
         aria-pressed={option.id === region} onClick={() => { setRegion(option.id); setCountryId(null) }}>{option.label}
-        {!selectingPoint && option.id !== 'world' && <span className="text-xs opacity-80">{people.filter(person => westernRegionContains(person, option.id)).length}</span>}
+        {!selectingPoint && option.id !== 'world' && <span className="text-xs opacity-80">{groups[option.id].count}</span>}
       </Button>)}
       {!selectingPoint && <Select value={countryId ?? 'all'} onValueChange={value => setCountryId(value === 'all' ? null : value)}>
         <SelectTrigger aria-label="选择国家" size="sm" className="min-w-24"><SelectValue placeholder="选择国家" /></SelectTrigger>
-        <SelectContent><SelectItem value="all">全部国家</SelectItem>{[...map.countries].sort((a, b) => a.name.localeCompare(b.name, 'zh-CN')).map(country => <SelectItem key={country.id} value={country.id}>{country.name}</SelectItem>)}</SelectContent>
+        <SelectContent><SelectItem value="all">全部国家</SelectItem>{[...map.countries].sort((a, b) => Number(byCountry.has(b.id)) - Number(byCountry.has(a.id)) || a.name.localeCompare(b.name, 'zh-CN')).map(country => <SelectItem key={country.id} value={country.id}>{country.name}{byCountry.has(country.id) && ` · ${byCountry.get(country.id)!.length} 位`}</SelectItem>)}</SelectContent>
       </Select>}
     </div>}
     attribution={<div className="w-full space-y-2">
+      {unplaced.length > 0 && !selectingPoint && <div className="flex max-h-24 flex-wrap items-center gap-1.5 overflow-y-auto rounded-md bg-muted/60 px-2 py-1.5" aria-label="图内暂无点位的人物">
+        <span className="mr-1">图内待定位 · {unplaced.length} 位</span>
+        {unplaced.map(person => <button type="button" key={person.id} data-unplaced-musician={person.id} aria-pressed={person.id === selectedId}
+          aria-label={`查看${person.name}（图内待定位）`} title={person.name + ' · ' + person.region} onClick={() => selectMapMember(person.id)}
+          className="rounded-full border border-primary/30 aria-pressed:ring-2 aria-pressed:ring-primary">
+          <Avatar className="size-7"><AvatarImage src={person.avatar || undefined} alt="" className="object-cover" /><AvatarFallback>{person.name.slice(0, 1)}</AvatarFallback></Avatar>
+        </button>)}
+        {unplacedSelection && <span className="basis-full">{unplacedSelection.name} · {unplacedSelection.region}</span>}
+      </div>}
       {selectedCountry && !selectingPoint && <div className="rounded-lg border border-primary/25 bg-primary/5 p-2.5" aria-label={selectedCountry.name + '音乐家'}>
         <div className="flex items-center justify-between gap-2"><p className="font-medium text-foreground">{selectedCountry.name} · 本时期 {countryPeople.length} 位音乐家</p><Button variant="ghost" size="sm" onClick={() => setCountryId(null)}>关闭</Button></div>
-        {countryPeople.length ? <div className="mt-1 flex flex-wrap gap-1.5">{countryPeople.map(person => <Button type="button" variant="outline" size="sm" key={person.id} onClick={() => onSelect(person.id)}>{person.name}</Button>)}</div> :
+        {countryPeople.length ? <div className="mt-1 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">{countryPeople.map(person => <Button type="button" variant="outline" size="sm" key={person.id} aria-pressed={person.id === selectedId} onClick={() => selectCountryMember(selectedCountry.id, person.id)}>
+          <Avatar className="size-6"><AvatarImage src={person.avatar || undefined} alt="" className="object-cover" /><AvatarFallback className="text-[10px]">{person.name.slice(0, 1)}</AvatarFallback></Avatar>{person.name}
+        </Button>)}</div> :
           <p className="mt-1">此国家在本时期暂无收录人物。</p>}
       </div>}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span>{selectingPoint ? '点选地图保存音乐家位置' : '现代国界地理参考 · 点击国家查看音乐家，放大查看小国'}</span>
+        <span>{selectingPoint ? '点选地图保存音乐家位置' : '头像标示已知点位。带数字的头像按国家汇总，点击可选人物。'}</span>
         {!selectingPoint && people.some(person => person.origin === 'custom' && !person.map_revision) && <span>旧图教师点位为近似位置</span>}
         <a href="https://www.naturalearthdata.com/downloads/50m-cultural-vectors/" target="_blank" rel="noreferrer" className="ml-auto text-primary hover:underline">地图数据 · Natural Earth 1:50m</a>
       </div>
     </div>}
     renderBase={(fitted, zoom) => {
-      const labels = placeCountryLabels(map.countries, portraits, fitted, zoom, countryId, selectedId)
-      return <div className={styles.countryMap}>
+      const markers = selectingPoint ? [] : westernPortraitMarkers(groups[region], map, selectedId, fitted, zoom)
+      const offsets = placeMapPortraits(markers, fitted, zoom, true)
+      const labels = placeCountryLabels(map.countries, markers, offsets, fitted, zoom, countryId, selectedId)
+      return <><div className={styles.countryMap}>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className={styles.countryShapes} aria-label="西方国家边界">
           {paths.map(({ country, path }, index) => <path key={country.id} d={path} fillRule="evenodd" vectorEffect="non-scaling-stroke"
-            data-map-country={country.id} data-color={country.color ?? index % 6} data-context={country.context} data-selected={countryId === country.id}
+            data-map-country={country.id} data-color={country.color ?? index % 6} data-context={country.context} data-selected={countryId === country.id} data-populated={!selectingPoint && byCountry.has(country.id)}
             role={selectingPoint ? undefined : 'button'} tabIndex={selectingPoint ? undefined : 0} aria-label={country.name}
             aria-pressed={selectingPoint ? undefined : countryId === country.id}
             onClick={() => { if (!selectingPoint) selectCountry(country.id) }}
             onKeyDown={event => { if (!selectingPoint && (event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); selectCountry(country.id) } }}>
-            <title>{country.name}</title>
+            <title>{country.name}{byCountry.has(country.id) && ` · ${byCountry.get(country.id)!.length} 位音乐家`}</title>
           </path>)}
           {labels.filter(label => label.shifted).map(({ country, point }) => <line key={country.id} x1={country.label.x} y1={country.label.y} x2={point.x} y2={point.y} vectorEffect="non-scaling-stroke" className={styles.labelLine} />)}
         </svg>
@@ -139,8 +180,10 @@ export function WesternCountriesMap({ era, people, selectedId, onSelect, selecti
           data-selected={country.id === countryId} aria-hidden="true" style={{ left: point.x + '%', top: point.y + '%', transform: 'translate(-50%, -50%) scale(' + 1 / zoom + ')' }}
           onClick={() => { if (!selectingPoint) selectCountry(country.id) }}>{country.name}</span>)}
       </div>
-    }}
-    renderOverlay={(fitted, zoom) => !selectingPoint && <MapPortraits people={portraits} fitted={fitted} zoom={zoom} selectedId={selectedId} disabled={false} onSelect={onSelect} />}>
+        {!selectingPoint && <MapPortraits people={markers} offsets={offsets} fitted={fitted} zoom={zoom} selectedId={selectedId} disabled={false}
+          onSelect={selectMapMember} onSelectCountry={selectCountryMember} />}
+      </>
+    }}>
     {null}
   </MusicMapViewport>
 }

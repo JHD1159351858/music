@@ -55,3 +55,26 @@
   .score-atlas-disc { transition: none; }
 }
 :root[data-motion='paused'] .score-atlas-disc { transition: none; }
+
+.score-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  container: score-overview / inline-size;
+  overflow: hidden;
+  border: 1px solid #8e704388;
+  border-radius: var(--radius, .8rem);
+  background: var(--card);
+}
+.score-overview > section { grid-column: 1 / -1; min-width: 0; border: 0; border-radius: 0; }
+.score-overview > section + section { border-top: 1px solid #8e704388; }
+.score-overview .repertoire-hero-image { inset: 0; width: 100%; mask-image: linear-gradient(to right, #0004, #0007 55%, black 85%); }
+@container score-overview (min-width: 52rem) {
+  .score-overview > section:not(:only-child) { grid-column: auto; }
+  .score-overview > section + section { border-top: 0; border-left: 1px solid #8e704388; }
+  .score-overview > .score-atlas { grid-template-columns: minmax(10.75rem, .85fr) minmax(0, 1.55fr); }
+  .score-overview .score-atlas-copy { padding: 1.25rem; }
+  .score-overview .repertoire-hero, .score-overview .repertoire-hero-copy { min-height: 17rem; }
+  .score-overview .repertoire-hero-copy { width: 65%; padding: 1.4rem; }
+  .score-overview .repertoire-hero-copy h2 { font-size: clamp(1.55rem, 2.5cqw, 2.25rem); }
+  .score-overview .repertoire-hero-cover-title { display: none; }
+}

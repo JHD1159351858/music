@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { ScoreCover } from '@/components/practice/score-cover'
+import { ScoreCover, ScoreHeroCover } from '@/components/practice/score-cover'
 import { ScoreAtlas } from '@/components/practice/score-atlas'
 import { MusicWorldViewport } from '@/components/map/music-world-viewport'
+import { AlmanacDetails, WesternMusicianDirectory } from '@/components/map/western-musician-directory'
 import { CHINA_COMPOSERS, CHINA_ERAS, EUROPE_COMPOSERS, EUROPE_ERAS } from '@/lib/composers'
 import { CHINA_MAP_REVISION, type MapKind, type MapMusician } from '@/lib/map-musician-types'
 import type { GuestModulePath } from '@/lib/guest-modules'
@@ -61,12 +62,14 @@ function GuestRepertoire({ loginHref }: { loginHref: string }) {
   const pieces = candidates.filter(piece => (!composer || piece.composer === composer) && (period === 'all' || piece.period === period))
   const selected = pieces.find(piece => piece.id === selectedId) ?? pieces[0]
   return <div className="space-y-6">
-    <ScoreAtlas scope="访客示例" catalog={PIECES} candidates={candidates} matchedCount={pieces.length}
-      composer={composer} period={period} onComposer={setComposer} onPeriod={setPeriod} />
-    {selected && <section aria-label="已选示例曲目" className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-8"><Badge variant="secondary">曲目展示示例</Badge><h2 className="font-serif text-3xl">{selected.title}</h2><p className="text-sm text-muted-foreground">{selected.composer} · {selected.style}</p><p className="max-w-lg text-sm leading-7 text-muted-foreground">{selected.focus}</p><LoginAction href={loginHref}><Play className="size-4" />登录后开始练习</LoginAction></div>
-      <div className="h-52 md:h-80"><ScoreCover score={selected} priority /></div>
-    </section>}
+    <div className="score-overview">
+      <ScoreAtlas scope="访客示例" catalog={PIECES} candidates={candidates} matchedCount={pieces.length}
+        composer={composer} period={period} onComposer={setComposer} onPeriod={setPeriod} />
+      {selected && <section aria-label="已选示例曲目" className="repertoire-hero">
+        <ScoreHeroCover score={selected} />
+        <div className="repertoire-hero-copy"><Badge variant="secondary">曲目展示示例</Badge><h2>{selected.title}</h2><p className="text-sm text-muted-foreground">{selected.composer} · {selected.style}</p><p className="text-sm leading-6 text-muted-foreground">{selected.focus}</p><div className="mt-4"><LoginAction href={loginHref}><Play className="size-4" />登录后开始练习</LoginAction></div></div>
+      </section>}
+    </div>
     <div className="relative max-w-md"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="搜索示例曲目" placeholder="搜索示例曲目、作曲家或时期" value={query} onChange={event => setQuery(event.target.value)} className="bg-card pl-9" /></div>
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
       {pieces.map(piece => <button key={piece.id} type="button" aria-label={`选择示例曲目${piece.title}`} aria-pressed={piece.id === selected?.id} onClick={() => setSelectedId(piece.id)} className={cn('overflow-hidden rounded-xl border bg-card text-left transition hover:border-primary focus-visible:outline-2 focus-visible:outline-ring', piece.id === selected?.id ? 'border-primary ring-1 ring-primary' : 'border-border')}>
@@ -112,19 +115,33 @@ function GuestMap() {
   const [era, setEra] = useState('romantic')
   const [selectedId, setSelectedId] = useState('chopin')
   const eras = map === 'china' ? CHINA_ERAS : EUROPE_ERAS
-  const people: MapMusician[] = (map === 'china' ? CHINA_COMPOSERS : EUROPE_COMPOSERS).filter(person => person.era === era).map(person => ({ ...person, map_kind: map, origin: 'builtin', map_revision: map === 'china' ? CHINA_MAP_REVISION : null, teacher_id: null, avatar_file_id: null }))
+  const catalog = map === 'china' ? CHINA_COMPOSERS : EUROPE_COMPOSERS
+  const people: MapMusician[] = catalog.filter(person => person.era === era).map(person => ({ ...person, map_kind: map, origin: 'builtin', map_revision: map === 'china' ? CHINA_MAP_REVISION : null, teacher_id: null, avatar_file_id: null }))
   const active = people.find(person => person.id === selectedId) ?? people[0]
   const currentEra = eras.find(item => item.id === era)
   return <div className="space-y-5">
     <div className="flex flex-wrap gap-2" aria-label="地图区域">{([['china', '中国音乐史'], ['europe', '西方音乐史']] as const).map(([value, label]) => <Button key={value} variant={map === value ? 'default' : 'outline'} aria-pressed={map === value} onClick={() => { setMap(value); setEra(value === 'china' ? 'modern' : 'romantic'); setSelectedId('') }}>{label}</Button>)}</div>
     <nav aria-label="音乐史时代" className="flex flex-wrap gap-2 rounded-xl border border-border bg-card">{eras.map(item => <Button key={item.id} variant="ghost" aria-pressed={item.id === era} onClick={() => { setEra(item.id); setSelectedId('') }}>{item.label}</Button>)}</nav>
+    {map === 'europe' && <WesternMusicianDirectory key={era} people={catalog} era={era} selectedId={active?.id ?? null}
+      onSelect={person => { setEra(person.era); setSelectedId(person.id) }} />}
     <section aria-label="音乐史地图与人物资料" className="grid overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="min-w-0 lg:h-[36rem]"><MusicWorldViewport mapKind={map} era={currentEra?.label} people={people} selectedId={active?.id ?? null} onSelect={setSelectedId} /></div>
-      <aside aria-label="人物资料" className="min-w-0 space-y-5 border-t border-border p-6 lg:max-h-[36rem] lg:overflow-y-auto lg:border-t-0 lg:border-l">
-        {active ? <><div className="flex items-center gap-3"><Avatar className="size-14 border border-primary/30"><AvatarImage src={active.avatar} alt="" /><AvatarFallback>{active.name.slice(0, 1)}</AvatarFallback></Avatar><div><h2 className="font-serif text-xl">{active.name}</h2><p className="mt-1 text-xs text-muted-foreground">{active.years}</p></div></div><p className="text-xs text-primary">{active.locationKind === 'birthplace' ? '出生地' : '传说关联地'}：{active.locationLabel ?? active.region}</p><p className="text-sm leading-7">{active.intro}</p><div><h3 className="mb-2 text-sm font-medium">代表作与音乐贡献</h3><p className="text-sm leading-7 text-muted-foreground">{active.works}</p></div>{active.note && <p className="rounded-lg bg-primary/5 p-3 text-xs leading-6 text-muted-foreground">{active.note}</p>}<div className="space-y-2 border-t border-border pt-4"><h3 className="text-xs text-muted-foreground">资料来源</h3>{active.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="block text-xs leading-6 text-primary underline-offset-4 hover:underline">{source.title}</a>)}</div></> : <p className="text-sm text-muted-foreground">这个时代暂无已收录人物。</p>}
+      <aside id="music-history-profile" tabIndex={-1} aria-label="人物资料" className="min-w-0 space-y-5 border-t border-border p-6 lg:max-h-[36rem] lg:overflow-y-auto lg:border-t-0 lg:border-l">
+        {active ? <>
+          <div className="flex items-center gap-3">
+            <Avatar className="size-14 border border-primary/30">{active.avatar && <AvatarImage src={active.avatar} alt="" />}<AvatarFallback>{active.name.slice(0, 1)}</AvatarFallback></Avatar>
+            <div><h2 className="break-words font-serif text-xl">{active.name}</h2><p className="mt-1 text-xs text-muted-foreground">{active.years}</p></div>
+          </div>
+          {active.locationKind && <p className="text-xs text-primary">{active.locationKind === 'birthplace' ? '出生地' : '传说关联地'}：{active.locationLabel ?? active.region}</p>}
+          {active.almanac && <AlmanacDetails person={active} />}
+          {active.intro && active.intro !== active.almanac?.role && <p className="text-sm leading-7">{active.intro}</p>}
+          {active.works && active.works !== active.almanac?.works && <div><h3 className="mb-2 text-sm font-medium">代表作与音乐贡献</h3><p className="text-sm leading-7 text-muted-foreground">{active.works}</p></div>}
+          {active.note && active.note !== active.almanac?.notes && <p className="rounded-lg bg-primary/5 p-3 text-xs leading-6 text-muted-foreground">{active.note}</p>}
+          {active.sources.length > 0 && <div className="space-y-2 border-t border-border pt-4"><h3 className="text-xs text-muted-foreground">资料来源</h3>{active.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="block text-xs leading-6 text-primary underline-offset-4 hover:underline">{source.title}</a>)}</div>}
+        </> : <p className="text-sm text-muted-foreground">这个时代暂无已收录人物。</p>}
       </aside>
     </section>
-    <div className="flex flex-wrap gap-2" aria-label="当前时代音乐家">{people.map(person => <Button key={person.id} size="sm" variant={person.id === active?.id ? 'default' : 'outline'} aria-pressed={person.id === active?.id} onClick={() => setSelectedId(person.id)}>{person.name}</Button>)}</div>
-    <p className="flex items-start gap-2 text-xs leading-6 text-muted-foreground"><BookOpen className="mt-1 size-4 shrink-0" />{currentEra?.span}{currentEra?.chinaContext ? ` · ${currentEra.chinaContext}` : ' · 人物资料依据公开史实整理，点击头像或姓名阅读。'}</p>
+    {map === 'china' && <div className="flex flex-wrap gap-2" aria-label="当前时代音乐家">{people.map(person => <Button key={person.id} size="sm" variant={person.id === active?.id ? 'default' : 'outline'} aria-pressed={person.id === active?.id} onClick={() => setSelectedId(person.id)}>{person.name}</Button>)}</div>}
+    <p className="flex items-start gap-2 text-xs leading-6 text-muted-foreground"><BookOpen className="mt-1 size-4 shrink-0" />{currentEra?.span}{currentEra?.chinaContext ? ` · ${currentEra.chinaContext}` : map === 'china' ? ' · 人物资料依据公开史实整理，点击头像或姓名阅读。' : ''}</p>
   </div>
 }

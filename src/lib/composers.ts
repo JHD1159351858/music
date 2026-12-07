@@ -3,6 +3,16 @@
 // 地点性质与依据分别见 locationKind 和 sources。
 
 import { chinaMapPoint } from './china-map'
+import almanac from './western-musician-almanac.json'
+import portraitRecords from './western-portraits.json'
+import birthplaceRecords from './western-birthplaces.json'
+
+export const ALMANAC_TITLE = '西方音乐家年表（增订校勘版）'
+type AlmanacEntry = (typeof almanac)[number]
+interface Portrait { image: string; source: string; credit: string; license: string; licenseUrl?: string; note?: string }
+interface Birthplace { longitude: number; latitude: number; label: string; source: string; sourceTitle?: string; coordinateSource: string }
+const westernPortraits: Record<string, Portrait | undefined> = portraitRecords
+const westernBirthplaces: Record<string, Birthplace | undefined> = birthplaceRecords
 
 function chinaLocation(longitude: number, latitude: number) {
   return { longitude, latitude, ...chinaMapPoint(longitude, latitude) }
@@ -14,8 +24,10 @@ export interface Composer {
   years: string
   era: string
   region: string
-  x: number
-  y: number
+  x?: number
+  y?: number
+  almanac?: AlmanacEntry
+  portrait?: Portrait
   avatar: string
   intro: string
   works: string
@@ -33,6 +45,7 @@ export interface Era {
   id: string
   label: string
   span: string
+  almanacPeriod?: string
   chinaContext?: string
   sources?: HistorySource[]
 }
@@ -51,10 +64,12 @@ export const CHINA_ERAS: Era[] = [
 ]
 
 export const EUROPE_ERAS: Era[] = [
-  { id: 'baroque', label: '巴洛克时期', span: '1600 — 1750年', chinaContext: '同期中国处于明末至清前期。昆曲在明代发展成型，天启至康熙年间蓬勃兴盛，可对照欧洲巴洛克音乐，观察不同社会中的戏剧与音乐表达。', sources: [KUNQU_SOURCE] },
-  { id: 'classical', label: '古典主义时期', span: '1750 — 1827年', chinaContext: '同期中国处于清代乾隆至道光年间。1790年起徽班陆续进京，并吸收昆曲、秦腔及地方音乐，逐步孕育京剧，可对照欧洲古典时期的舞台音乐。', sources: [JINGJU_SOURCE] },
-  { id: 'romantic', label: '浪漫主义时期', span: '1827 — 1900年', chinaContext: '同期中国的京剧在多种地方声腔交流融合中发展，以西皮、二黄为主要声腔。可对照欧洲浪漫主义的民族风格，理解地域音乐如何形成新的表达。', sources: [JINGJU_SOURCE] },
-  { id: 'modern20', label: '20世纪近现代', span: '1900 — 至今', chinaContext: '20世纪前期，中国学校音乐教育与学堂乐歌发展；刘天华探索国乐改进，聂耳等参与救亡音乐创作。可从教育、民族音乐传承和时代选择三个角度开展对照。', sources: [SCHOOL_SONG_SOURCE, LIU_SOURCE, NIE_SOURCE] },
+  { id: 'renaissance', almanacPeriod: '文艺复兴', label: '文艺复兴', span: '约1400 — 1600年' },
+  { id: 'baroque', almanacPeriod: '巴洛克', label: '巴洛克时期', span: '1600 — 1750年', chinaContext: '同期中国处于明末至清前期。昆曲在明代发展成型，天启至康熙年间蓬勃兴盛，可对照欧洲巴洛克音乐，观察不同社会中的戏剧与音乐表达。', sources: [KUNQU_SOURCE] },
+  { id: 'classical', almanacPeriod: '古典主义', label: '古典主义时期', span: '1750 — 1820年', chinaContext: '同期中国处于清代乾隆至道光年间。1790年起徽班陆续进京，并吸收昆曲、秦腔及地方音乐，逐步孕育京剧，可对照欧洲古典时期的舞台音乐。', sources: [JINGJU_SOURCE] },
+  { id: 'romantic', almanacPeriod: '浪漫主义', label: '浪漫主义时期', span: '1820 — 1900年', chinaContext: '同期中国的京剧在多种地方声腔交流融合中发展，以西皮、二黄为主要声腔。可对照欧洲浪漫主义的民族风格，理解地域音乐如何形成新的表达。', sources: [JINGJU_SOURCE] },
+  { id: 'impressionist', almanacPeriod: '印象派', label: '印象派', span: '约1890 — 1920年' },
+  { id: 'modern20', almanacPeriod: '20世纪现代', label: '20世纪近现代', span: '1900 — 2000年', chinaContext: '20世纪前期，中国学校音乐教育与学堂乐歌发展；刘天华探索国乐改进，聂耳等参与救亡音乐创作。可从教育、民族音乐传承和时代选择三个角度开展对照。', sources: [SCHOOL_SONG_SOURCE, LIU_SOURCE, NIE_SOURCE] },
 ]
 
 export const CHINA_COMPOSERS: Composer[] = [
@@ -160,7 +175,7 @@ export const CHINA_COMPOSERS: Composer[] = [
   },
 ]
 
-export const EUROPE_COMPOSERS: Composer[] = [
+const westernProfiles: Composer[] = [
   {
     id: 'bach',
     name: '巴赫',
@@ -260,3 +275,26 @@ export const EUROPE_COMPOSERS: Composer[] = [
     sources: [{ title: '美国国会图书馆 · 格什温生于纽约布鲁克林', url: 'https://findingaids.loc.gov/repositories/15/resources/6841', supportsLocation: true }, { title: '美国国会图书馆 · 格什温兄弟馆藏与作品概览', url: 'https://www.loc.gov/collections/george-and-ira-gershwin-treasures/about-this-collection/' }],
   },
 ]
+
+export const EUROPE_COMPOSERS: Composer[] = almanac.map(entry => {
+  const era = EUROPE_ERAS.find(item => item.almanacPeriod === entry.period)
+  if (!era) throw new Error('未配置的西方音乐史分期：' + entry.period)
+  const profile = westernProfiles.find(item => item.id === entry.id)
+  const portrait = westernPortraits[entry.id]
+  if (profile) return { ...profile, era: era.id, almanac: entry, portrait, avatar: portrait?.image ?? profile.avatar }
+
+  const place = westernBirthplaces[entry.id]
+
+  const { birthYear, deathYear } = entry
+  const years = birthYear && deathYear ? `${birthYear} — ${deathYear}年`
+    : birthYear ? `${birthYear}年生` : deathYear ? `${deathYear}年卒` : '生卒年未载'
+  return {
+    id: entry.id, name: entry.name, years, era: era.id, region: entry.country,
+    intro: entry.role, works: entry.works, note: entry.notes, avatar: portrait?.image ?? '', portrait, almanac: entry,
+    sources: place ? [
+      { title: place.sourceTitle ?? '出生地资料', url: place.source, supportsLocation: true },
+      { title: place.label + ' · 地理坐标', url: place.coordinateSource, supportsLocation: true },
+    ] : [],
+    ...(place && { locationKind: 'birthplace', locationLabel: place.label, longitude: place.longitude, latitude: place.latitude }),
+  }
+})
