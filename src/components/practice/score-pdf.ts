@@ -164,6 +164,37 @@ export async function extractScorePdfs(file: File, groups: readonly (readonly nu
   return files
 }
 
+// Renders every selected page as a standalone JPEG so oversized PDFs avoid the proxy body limit.
+export async function extractScorePageImages(file: File, groups: readonly (readonly number[])[], totalPages: number, signal: AbortSignal, onProgress: Progress): Promise<File[][]> {
+  signal.throwIfAborted()
+  if (!groups.length || groups.some(group => !group.length || group.length > MAX_SCORE_PAGES)) {
+    throw new Error(`每份琴谱须选择 1 至 ${MAX_SCORE_PAGES} 页。`)
+  }
+  if (groups.some(group => group.some(number => !Number.isInteger(number) || number < 1 || number > totalPages))) {
+    throw new Error('选中的页码超出这份 PDF 的范围。')
+  }
+  const base = file.name.replace(/\.pdf$/i, '')
+  return readPdf(file, signal, async pdf => {
+    const result: File[][] = []
+    onProgress(0, groups.length)
+    for (const group of groups) {
+      signal.throwIfAborted()
+      const images: File[] = []
+      for (const number of group) {
+        signal.throwIfAborted()
+        const jpeg = await readScorePdfPage(pdf, number, 2000, signal, canvas => new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9)))
+        if (!jpeg) continue
+        images.push(new File([jpeg], `${base}-第${number}页.jpg`, { type: 'image/jpeg' }))
+      }
+      signal.throwIfAborted()
+      if (!images.length) throw new Error('无法生成琴谱页图片，请重试。')
+      result.push(images)
+      onProgress(result.length, groups.length)
+    }
+    return result
+  })
+}
+
 export function extractPdfCover(file: File, signal: AbortSignal): Promise<File> {
   return readPdf(file, signal, pdf => readScorePdfPage(pdf, 1, 1100, signal, async canvas => {
     const blob = await new Promise<Blob>((resolve, reject) => {
