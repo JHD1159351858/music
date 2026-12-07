@@ -12,6 +12,7 @@ import { getScorePages } from '@/lib/score-pages'
 import { ScoreEditor } from '@/components/practice/score-editor'
 import { ScorePreview } from '@/components/practice/score-preview'
 import { ScoreCover } from '@/components/practice/score-cover'
+import { atlasLabel, ScoreAtlas, UNLISTED_PERIOD } from '@/components/practice/score-atlas'
 import { ScoreDownloadButton } from '@/components/practice/score-download-button'
 import { matchesScoreQuery } from '@/lib/score-search'
 import { SemesterGoals } from '@/components/teaching/semester-goals'
@@ -53,6 +54,7 @@ function PracticeContent() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
+  const [composer, setComposer] = useState<string | null>(null)
   const [selectedScoreId, setSelectedScoreId] = useState<string | null>(null)
   const [category, setCategory] = useState('all')
   const [scoreType, setScoreType] = useState('all')
@@ -87,12 +89,15 @@ function PracticeContent() {
   useEffect(() => { void load() }, [load])
 
   const queuedIds = useMemo(() => new Set(queue.map((score) => score.id)), [queue])
-  const filtered = useMemo(() => (activeTab === 'queue' ? queue : scores).filter((score) =>
-    (activeTab === 'queue' || (activeTab === 'personal' ? score.source === 'student' : score.source !== 'student')) && (category === 'all' || score.category === category) &&
-    (scoreType === 'all' || score.score_type === scoreType) && (period === 'all' || score.period === period) &&
+  const catalog = useMemo(() => activeTab === 'queue' ? queue : scores.filter(score =>
+    activeTab === 'personal' ? score.source === 'student' : score.source !== 'student'), [activeTab, scores, queue])
+  const candidates = useMemo(() => catalog.filter(score => (category === 'all' || score.category === category) &&
+    (scoreType === 'all' || score.score_type === scoreType) &&
     (scoreStyle === 'all' || score.score_style === scoreStyle) &&
     matchesScoreQuery(score, query)
-  ), [activeTab, queue, scores, category, scoreType, period, scoreStyle, query])
+  ), [catalog, category, scoreType, scoreStyle, query])
+  const filtered = useMemo(() => candidates.filter(score => (!composer || atlasLabel(score, 'composer') === composer) &&
+    (period === 'all' || atlasLabel(score, 'period') === period)), [candidates, composer, period])
   const selectedScore = filtered.find(score => score.id === selectedScoreId) ?? filtered[0] ?? null
 
   const toggleQueue = async (score: Score) => {
@@ -139,6 +144,9 @@ function PracticeContent() {
         <div><p className="mb-2 text-xs tracking-[0.24em] text-primary">REPERTOIRE & PRACTICE</p><h1 className="font-serif text-3xl font-semibold text-foreground">曲库选谱</h1><p className="mt-2 text-sm text-muted-foreground">{isTeacher ? '整理课堂曲目，为每次练习留下一份清晰指引。' : '挑一首心仪的曲子，让今天的练习从这里开始。'}</p></div>
         <div className="flex flex-wrap gap-2"><Button onClick={() => setEditor({ score: null })} className="gap-2"><Upload className="h-4 w-4" />{isTeacher ? '上传 / 批量上传' : '上传个人琴谱'}</Button>{!isTeacher && <Button asChild variant="outline" className="gap-2"><a href="https://imslp.org" target="_blank" rel="noopener noreferrer">查询曲库<ExternalLink className="h-4 w-4" /></a></Button>}</div>
       </header>
+      {!loading && !error && activeTab !== 'history' && <ScoreAtlas scope={activeTab === 'personal' ? '个人琴谱' : activeTab === 'queue' ? '我要练' : '琴谱库'}
+        catalog={catalog} candidates={candidates} matchedCount={filtered.length} composer={composer} period={period}
+        onComposer={setComposer} onPeriod={setPeriod} />}
       {!isTeacher && <SemesterGoals userId={user.id} isTeacher={false} compact />}
       {!loading && activeTab !== 'history' && <section aria-label="选中曲目展示" className={`repertoire-hero${selectedScore ? '' : ' repertoire-hero-empty'}`}>
         <div className="repertoire-hero-image"><ScoreCover score={selectedScore ?? {}} priority /></div>
@@ -158,7 +166,7 @@ function PracticeContent() {
             <div className="relative min-w-44 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label="琴谱关键词搜索" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="搜索曲名、作曲家或关键词" className="pl-9" /></div>
             <Select value={category} onValueChange={setCategory}><SelectTrigger className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部分类</SelectItem><SelectItem value="domestic">国内</SelectItem><SelectItem value="foreign">国外</SelectItem></SelectContent></Select>
             <Select value={scoreType} onValueChange={setScoreType}><SelectTrigger aria-label="类型筛选" className="w-32"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部类型</SelectItem>{SCORE_TYPES.map(type => <SelectItem key={type} value={type}>{type}</SelectItem>)}</SelectContent></Select>
-            <Select value={period} onValueChange={setPeriod}><SelectTrigger aria-label="时期筛选" className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部时期</SelectItem>{SCORE_PERIODS.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
+            <Select value={period} onValueChange={setPeriod}><SelectTrigger aria-label="时期筛选" className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部时期</SelectItem>{SCORE_PERIODS.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}{(period === UNLISTED_PERIOD || catalog.some(score => !score.period)) && <SelectItem value={UNLISTED_PERIOD}>{UNLISTED_PERIOD}</SelectItem>}</SelectContent></Select>
             <Select value={scoreStyle} onValueChange={setScoreStyle}><SelectTrigger aria-label="风格筛选" className="w-36"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="all">全部风格</SelectItem>{SCORE_STYLES.map(value => <SelectItem key={value} value={value}>{value}</SelectItem>)}</SelectContent></Select>
           </div>}
           {['library', 'queue', ...(!isTeacher ? ['personal'] : [])].map((tab) => <TabsContent key={tab} value={tab} className="min-w-0">
@@ -174,7 +182,7 @@ function PracticeContent() {
                 </button>
                 <div className="repertoire-card-body">
                   <div className="mb-3 flex flex-wrap gap-2"><Badge variant="secondary">{CATEGORY[score.category] ?? '待分类'}</Badge><Badge variant="outline" className="border-primary/30 text-primary">{scoreClassificationValue(SCORE_TYPES, score.score_type) ?? '类型未设置'}</Badge><Badge variant="secondary">{scoreClassificationValue(SCORE_PERIODS, score.period) ?? '时期未设置'}</Badge><Badge variant="secondary">{score.score_style ? `风格 · ${score.score_style}` : '风格未设置'}</Badge></div>
-                  <h2 className="font-serif text-xl font-medium text-foreground">{score.title}</h2><p className="mt-1 text-sm text-muted-foreground">{score.composer}</p>
+                  <h2 className="font-serif text-xl font-medium text-foreground"><Link href={`/practice/session/${score.id}`} className="underline-offset-4 hover:text-primary hover:underline" aria-label={`进入《${score.title}》练习`}>{score.title}</Link></h2><p className="mt-1 text-sm text-muted-foreground">{score.composer}</p>
                   {isTeacher && <p className="mt-2 text-xs text-muted-foreground">发布范围：{score.target_classes?.length ? score.target_classes.join('、') : '全部班级'}</p>}
                   {score.tips && <p className="mt-4 line-clamp-2 border-l-2 border-primary/40 pl-3 text-xs leading-relaxed text-muted-foreground">{score.tips}</p>}
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-w-11">
@@ -186,9 +194,9 @@ function PracticeContent() {
                   {score.owner_id === user.id && <div className="mt-3 flex gap-4 border-t border-border pt-3"><button onClick={() => setEditor({ score })} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary"><Pencil className="h-3.5 w-3.5" />编辑 / 替换文件</button><button onClick={() => setDeleting(score)} className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" />删除</button></div>}
                 </div>
               </article>)}
-              {!filtered.length && <div className="col-span-full rounded-lg border border-dashed border-border py-16 text-center"><ListMusic className="mx-auto mb-4 h-9 w-9 text-primary/50" /><p className="text-sm text-muted-foreground">{activeTab === 'queue' ? '还没有待练曲目，在琴谱库点击「我要练」或上传个人琴谱即可加入。' : activeTab === 'personal' ? '暂无匹配的个人琴谱，可上传谱图开始练习。' : '暂无匹配的琴谱。'}</p>{activeTab === 'queue' && <Button variant="link" onClick={() => router.replace('/practice')}>前往琴谱库</Button>}</div>}
+              {!filtered.length && <div className="col-span-full rounded-lg border border-dashed border-border py-16 text-center"><ListMusic className="mx-auto mb-4 h-9 w-9 text-primary/50" /><p className="text-sm text-muted-foreground">{catalog.length ? '没有符合当前筛选的曲目，请调整搜索或筛选条件。' : activeTab === 'queue' ? '还没有待练曲目，在琴谱库点击「我要练」或上传个人琴谱即可加入。' : activeTab === 'personal' ? '暂无匹配的个人琴谱，可上传谱图开始练习。' : '暂无匹配的琴谱。'}</p>{activeTab === 'queue' && <Button variant="link" onClick={() => router.replace('/practice')}>前往琴谱库</Button>}</div>}
             </div>
-            {!!filtered.length && <p className="repertoire-help mt-4">点击曲目封面，切换上方展示；点击查看图标阅读完整琴谱。</p>}
+            {!!filtered.length && <p className="repertoire-help mt-4">点击曲名进入练习，点击封面切换上方展示。查看图标可打开完整琴谱。</p>}
           </TabsContent>)}
           <TabsContent value="history" className="min-w-0 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-serif text-xl">{isTeacher ? '学生练习档案' : '我的练习档案'}</h2><p className="mt-1 text-xs text-muted-foreground">每段琴声，都留下成长的痕迹。</p></div><Badge variant="outline" className="gap-2 border-primary/30 px-3 py-2 text-primary"><Clock3 className="h-4 w-4" />累计 {formatDuration(records.reduce((sum, r) => sum + r.duration_seconds, 0))}</Badge></div>

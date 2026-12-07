@@ -1,3 +1,14 @@
+// An optional first-page cover should never keep an uploaded score waiting for the PDF reader.
+export async function getAutomaticScoreCover(file: File): Promise<File | null> {
+  const controller = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const fallback = new Promise<null>(resolve => {
+    timer = setTimeout(() => { resolve(null); controller.abort() }, 20_000)
+  })
+  try { return await Promise.race([getUploadedScoreCover(file, controller.signal), fallback]) }
+  finally { clearTimeout(timer) }
+}
+
 export async function getUploadedScoreCover(file: File, signal = new AbortController().signal): Promise<File | null> {
   signal.throwIfAborted()
   try {

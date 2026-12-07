@@ -14,6 +14,8 @@ import { UserProfile } from '@/components/auth/user-profile'
 import { DailyMusic } from '@/components/home/daily-music'
 import { JourneyAtmosphere } from '@/components/home/journey-atmosphere'
 import { NoteBurst } from '@/components/concert/note-burst'
+import { ChapterSweep } from '@/components/concert/piano-transition'
+import { playModuleNote } from '@/components/concert/module-note'
 import { PracticeLoop } from '@/components/home/practice-loop'
 
 interface PortalEntry {
@@ -140,6 +142,12 @@ export default function LandingPage() {
     else chooseIdentity(href)
   }
 
+  function openModule(entry: PortalEntry, index: number) {
+    if (loading) return
+    void playModuleNote(index)
+    navigate(entry.href)
+  }
+
   function toggleMotion() {
     const next = motionPaused ? 'running' : 'paused'
     document.documentElement.dataset.motion = next
@@ -170,6 +178,7 @@ export default function LandingPage() {
 
   return (
     <main className="journey-page" ref={pageRef} data-motion={motionPaused ? 'paused' : 'running'}>
+      <ChapterSweep />
       <h1 className="sr-only">知音 · 钢琴知音之旅</h1>
       <div className="journey-stage" ref={stageRef}>
         {/* 原画背景与模块分层，所有可点击图形随自己的按钮一起运动。 */}
@@ -178,7 +187,7 @@ export default function LandingPage() {
         <JourneyAtmosphere />
         <nav aria-label="知音主页面功能入口" className="journey-hotspots">
           {ENTRIES.map((entry, index) => (
-            <button key={entry.label} className={`journey-hotspot journey-module${entry.box[2] > 15 ? ' journey-module-wide' : ''}`} style={{ ...hotspotStyle(entry.box), '--float-delay': `${-index * 1.2}s` } as CSSProperties} aria-label={entry.label} title={`${entry.label} · ${entry.detail}`} onClick={() => navigate(entry.href)}>
+            <button key={entry.label} className={`journey-hotspot journey-module${entry.box[2] > 15 ? ' journey-module-wide' : ''}`} style={{ ...hotspotStyle(entry.box), '--float-delay': `${-index * 1.2}s` } as CSSProperties} aria-label={entry.label} title={`${entry.label} · ${entry.detail}`} onClick={() => openModule(entry, index)}>
               <span className="journey-module-visual">
                 <span className="journey-medallion journey-burst-icon" aria-hidden="true">
                   <svg viewBox={entry.artwork.map((value, axis) => value * (axis % 2 === 0 ? 38.4 : 21.6)).join(' ')}><image href={MODULE_ARTWORK} width={3840} height={2160} /></svg>
@@ -216,7 +225,7 @@ export default function LandingPage() {
       <section className="journey-mobile-menu" aria-label="功能快捷入口">
         <div className="mb-5"><h2 className="font-serif text-2xl text-primary">开启你的音乐之旅</h2><p className="mt-2 text-sm text-muted-foreground">每一次练习，都让音乐更近一步。</p></div>
         <div className="journey-quick-links grid grid-cols-2 gap-3">
-          {ENTRIES.map((entry) => <button key={entry.label} onClick={() => navigate(entry.href)} className="relative rounded-xl border border-primary/20 bg-card p-4 text-left transition hover:border-primary/50"><span className="journey-burst-icon mb-3 block size-6 text-primary"><entry.icon /><NoteBurst /></span><PianoKeys /><span className="block text-sm font-medium">{entry.label}</span><span className="mt-1 block text-xs text-muted-foreground">{entry.detail}</span></button>)}
+          {ENTRIES.map((entry, index) => <button key={entry.label} onClick={() => openModule(entry, index)} className="relative rounded-xl border border-primary/20 bg-card p-4 text-left transition hover:border-primary/50"><span className="journey-burst-icon mb-3 block size-6 text-primary"><entry.icon /><NoteBurst /></span><PianoKeys /><span className="block text-sm font-medium">{entry.label}</span><span className="mt-1 block text-xs text-muted-foreground">{entry.detail}</span></button>)}
           <button onClick={openAssistant} className="rounded-xl border border-primary/20 bg-card p-4 text-left"><span className="journey-burst-icon mb-3 block size-6 text-primary"><Sparkles /><NoteBurst /></span><span className="block text-sm font-medium">AI 助教</span><span className="mt-1 block text-xs text-muted-foreground">智能答疑与学习辅助</span></button>
         </div>
         <Button className="mt-5 w-full" onClick={() => navigate('/practice?tab=queue')}><Music className="size-4" />开始弹奏吧！</Button>

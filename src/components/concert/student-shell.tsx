@@ -7,6 +7,7 @@ import { BarChart3, BookOpen, ClipboardList, FileMusic, House, LogOut, Map, Mess
 import { useUser } from '@/lib/user-context'
 import { UserProfile } from '@/components/auth/user-profile'
 import { PianoTransition } from './piano-transition'
+import { playModuleNote } from './module-note'
 import { NoteBurst } from './note-burst'
 import { cn } from '@/lib/utils'
 
@@ -115,7 +116,8 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
         return <Link key={item.href} href={item.href} style={position} aria-current={active ? 'page' : undefined}
           onPointerEnter={() => setPreviewKey(index)} onPointerLeave={() => setPreviewKey(null)}
           onFocus={() => setPreviewKey(index)} onBlur={() => setPreviewKey(null)} onClick={event => {
-          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          void playModuleNote(index)
           if (onNavigate) { event.preventDefault(); onNavigate(item.href) }
         }}><span className="concert-orbit-icon"><item.icon aria-hidden="true" /><NoteBurst /></span><span className="concert-orbit-label">{item.label}</span></Link>
       })}</nav>
@@ -123,7 +125,7 @@ export function StudentShell({ children, onNavigate }: { children: React.ReactNo
     <header className="concert-mobile-header"><Link href="/" className="flex items-center gap-2 font-serif text-lg"><Music2 className="size-5 text-primary" />知音</Link><div className="flex items-center gap-1">{user ? <><UserProfile user={user}><button aria-label="我的资料" className="grid size-11 place-items-center text-muted-foreground"><UserRound className="size-5" /></button></UserProfile><button aria-label="退出登录" onClick={() => void leave()} className="grid size-11 place-items-center text-muted-foreground"><LogOut className="size-5" /></button></> : <button onClick={login} className="min-h-11 text-sm text-primary">登录课堂</button>}</div>{error && <p role="alert" className="basis-full text-xs text-destructive">{error}</p>}</header>
     <main className="concert-main" data-module={pathname.split('/')[1]} data-background={backgroundState} aria-busy={!backgroundState}>
       {backgroundState && <PianoTransition key={modulePath} />}
-      <div className="concert-content">{backgroundState ? children : <div role="status" className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">正在准备页面…</div>}</div>
+      <div key={modulePath} className="concert-content" data-chapter={backgroundState && pathname === modulePath ? '' : undefined}>{backgroundState ? children : <div role="status" className="grid min-h-[50dvh] place-items-center text-sm text-muted-foreground">正在准备页面…</div>}</div>
     </main>
   </div>
 }

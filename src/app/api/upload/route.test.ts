@@ -77,7 +77,7 @@ test('Coze uploads enforce avatar roles and image types, sign the stored bytes a
     assert.deepEqual(await cleanup.json(), { removed: true })
     assert.equal(bucket.files.has(cover.fileId.slice(5)), false)
     assert.equal(bucket.files.size, 2)
-    const scorePageResponse = await upload(student, png, 'image/png', 'score-page')
+const scorePageResponse = await upload(student, png, 'image/png', 'score-page')
     assert.equal(scorePageResponse.status, 200, await scorePageResponse.clone().text())
     const scorePage = await scorePageResponse.json() as { fileId: string; receipt: string }
     assert.equal(verifyScoreUploadReceipt(scorePage.receipt, { fileId: scorePage.fileId, ownerId: student, purpose: 'score-page' }), 'image/png')
@@ -91,7 +91,7 @@ test('Coze uploads enforce avatar roles and image types, sign the stored bytes a
     assert.deepEqual(await pageCleanup.json(), { removed: true })
     assert.equal(bucket.files.has(scorePage.fileId.slice(5)), false)
     assert.equal(bucket.files.size, 2)
-    const pdfResponse = await upload(student, Buffer.from('%PDF-1.4 score page fixture'), 'application/pdf', 'score-page')
+    const pdfResponse = await upload(teacher, Buffer.from('%PDF-1.4 score page fixture'), 'application/pdf', 'score-page')
     assert.equal(pdfResponse.status, 200, await pdfResponse.clone().text())
     assert.equal(bucket.files.size, 3)
   } finally {

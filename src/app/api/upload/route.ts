@@ -6,6 +6,7 @@ import { saveLocalFile } from '@/lib/local-files'
 import { cozeFilesEnabled } from '@/lib/storage-mode'
 import { createScoreUploadReceipt, verifyScoreUploadReceipt } from '@/lib/score-upload-receipt'
 import { rasterImageType } from '@/lib/raster-image'
+import { MAX_SCORE_PAGES } from '@/lib/score-pages'
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024
 const EXTENSION_TYPES: Record<string, string> = {
@@ -25,19 +26,33 @@ export async function POST(request: Request) {
     if (purpose === 'score-cover' && file.size > 10 * 1024 * 1024) throw new ApiError('单个封面文件不能超过 10MB', 413)
     if (file.size > MAX_FILE_SIZE) throw new ApiError('单个文件不能超过 100MB', 413)
     const extension = file.name.split('.').pop()?.toLowerCase() ?? ''
-    const type = (file.type || EXTENSION_TYPES[extension] || '').split(';')[0].trim().toLowerCase()
+    const reportedType = file.type.split(';')[0].trim().toLowerCase()
+    const type = extension === 'pdf' && (!reportedType || reportedType === 'application/octet-stream') ? 'application/pdf' : reportedType || EXTENSION_TYPES[extension] || ''
     if (!type.startsWith('image/') && type !== 'application/pdf' && !type.startsWith('audio/') && !type.startsWith('video/')) throw new ApiError('仅支持图片、PDF、音频和视频文件', 415)
     const name = file.name.replace(/[\\/]/g, '_')
     const content = Buffer.from(await file.arrayBuffer())
-    if ((purpose === 'map-avatar' || purpose === 'score-cover') && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)
+if ((purpose === 'map-avatar' || purpose === 'score-cover') && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)
+    const personalPdf = user.role === 'student' && type === 'application/pdf'
+    if (personalPdf) {
+      const { PDFDocument } = await import('pdf-lib')
+      let pageCount: number
+      try {
+        const document = await PDFDocument.load(content, { updateMetadata: false })
+        pageCount = document.getPageCount()
+      } catch {
+        throw new ApiError('无法读取 PDF，请上传完整且未加密的琴谱文件', 415)
+      }
+      if (pageCount < 1 || pageCount > MAX_SCORE_PAGES) throw new ApiError(`每份个人琴谱须包含 1 至 ${MAX_SCORE_PAGES} 页，请选择需要的页码后保存`)
+    }
+    const receiptPurpose = personalPdf ? 'score-pdf' : purpose
     if (!cozeFilesEnabled()) {
       const uploaded = await saveLocalFile(content, name, type, user.id)
-      return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(purpose ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: user.id, fileType: type, purpose }) } : {}) })
+      return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(receiptPurpose && receiptPurpose !== 'map-avatar' ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: user.id, fileType: type, purpose: receiptPurpose }) } : {}) })
     }
     const fileId = await uploadCozeFile(content, name, type, user.id)
     try {
       const access = await getCozeFileUrl(fileId)
-      return NextResponse.json({ ...access, name, type, receipt: createScoreUploadReceipt({ fileId, ownerId: user.id, fileType: type, purpose }) })
+      return NextResponse.json({ ...access, name, type, receipt: createScoreUploadReceipt({ fileId, ownerId: user.id, fileType: type, purpose: receiptPurpose }) })
     } catch (error) {
       await deleteCozeFile(fileId).catch(() => {})
       throw error
