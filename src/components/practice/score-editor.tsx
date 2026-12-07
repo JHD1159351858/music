@@ -15,7 +15,7 @@ import { formatScorePdfRange } from './score-pdf-selection'
 import { ScorePdfPicker } from './score-pdf-picker'
 import { ScoreBatchList } from './score-batch-list'
 import { getAutomaticScoreCover, getUploadedScoreCover } from './score-file-cover'
-import { uploadPersonalScorePdf } from './score-pdf-upload'
+import { uploadPersonalScorePdf, DEPLOYMENT_UPLOAD_LIMIT, UPLOAD_LIMIT_LABEL } from './score-pdf-upload'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -47,6 +47,7 @@ interface Draft {
 const scoreFileTypes = 'image/*,application/pdf,.pdf'
 const isPdf = (file: { type: string; name: string }) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
 const makePage = (file: File): ScoreUploadPage => ({ id: crypto.randomUUID(), file, uploaded: null })
+const MAX_UPLOAD_FILE_SIZE = DEPLOYMENT_UPLOAD_LIMIT
 
 function makeDraft(files: File[], title = files[0].name.replace(/\.[^.]+$/, '')): Draft {
   return {
@@ -278,17 +279,13 @@ const keepCover = draft && !usePdfCover && !draft.autoCover
     let selected = Array.from(files)
     setPdfError('')
     if (isTeacher && !draftId && selected.length > 1 && (uploadMode === 'separate' || selected.every(isPdf))) {
-      const rejected = selected.filter(file => file.size > 100 * 1024 * 1024 || (!file.type.startsWith('image/') && !isPdf(file)))
+      const rejected = selected.filter(file => file.size > MAX_UPLOAD_FILE_SIZE || (!file.type.startsWith('image/') && !isPdf(file)))
       if (rejected.length) {
         const skipped = new Set(rejected)
         selected = selected.filter(file => !skipped.has(file))
-        setPdfError(`${rejected.length} 个文件未加入队列（仅支持 100MB 以内的图片或 PDF）：${rejected.slice(0, 5).map(file => file.name).join('、')}${rejected.length > 5 ? ' 等' : ''}`)
+        setPdfError(`${rejected.length} 个文件未加入队列（仅支持 ${UPLOAD_LIMIT_LABEL} 以内的图片或 PDF）：${rejected.slice(0, 5).map(file => file.name).join('、')}${rejected.length > 5 ? ' 等' : ''}`)
         if (!selected.length) return
       }
-    }
-    if (selected.some((file) => file.size > 100 * 1024 * 1024)) {
-      toast.error('单个琴谱文件不能超过 100MB')
-      return
     }
     if (!isTeacher && selected.some(isPdf)) {
       if (draftId || selected.length !== 1) {
@@ -296,6 +293,10 @@ const keepCover = draft && !usePdfCover && !draft.autoCover
         return
       }
       void openPdfPicker(selected[0])
+      return
+    }
+    if (selected.some((file) => file.size > MAX_UPLOAD_FILE_SIZE)) {
+      toast.error(`单个琴谱文件不能超过 ${UPLOAD_LIMIT_LABEL}`)
       return
     }
     if (selected.some((file) => !file.type.startsWith('image/') && (!isTeacher || !isPdf(file)))) {
@@ -346,7 +347,14 @@ const keepCover = draft && !usePdfCover && !draft.autoCover
       setSaveStage(`正在${step}…`)
       const signal = AbortSignal.timeout(120_000)
       try {
-        return await responseJson<T>(await fetch(url, { ...options, signal }))
+        const res = await fetch(url, { ...options, signal })
+        if (res.status === 413) {
+          const data: unknown = await res.json().catch(() => null)
+          const apiError = typeof data === 'object' && data !== null && 'error' in data && typeof data.error === 'string' ? data.error : ''
+          const detail = apiError || (typeof data === 'object' && data !== null && 'error_message' in data && typeof data.error_message === 'string' ? data.error_message : '')
+          throw new Error(detail ? `${detail}${apiError ? '' : '，请压缩文件后重试。'}` : `文件过大，线上环境单文件限制约 16MB，请压缩或减小扫描分辨率后重试。`)
+        }
+        return await responseJson<T>(res)
       } catch (error: unknown) {
         if (signal.aborted) throw new Error(`${step}超时，请重试。`)
         throw error
@@ -430,7 +438,7 @@ const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumbe
   const content = <>
         {embedded ? <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">编辑琴谱信息</h2><p className="mt-1 text-xs text-muted-foreground">曲目封面与练习谱面分别维护</p></div><div className="flex shrink-0 items-center gap-1">{headerActions}<Button type="button" size="icon" variant="ghost" aria-label="关闭琴谱编辑面板" disabled={saving} onClick={close}><X className="size-4" /></Button></div></div> : <DialogHeader>
           <DialogTitle>{score ? '编辑琴谱属性与文件' : isTeacher ? '上传琴谱' : '上传个人琴谱'}</DialogTitle>
-          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '选择 PDF 后先确认页码，每首曲目的所选页会合并保存。个人琴谱仅本人可见，保存后自动加入「我要练」。'}{isTeacher ? `每首最多 ${MAX_SCORE_PAGES} 张谱图` : `每首最多 ${MAX_SCORE_PAGES} 页`}，单文件不超过 100MB。</DialogDescription>
+          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '选择 PDF 后先确认页码，每首曲目的所选页会合并保存。个人琴谱仅本人可见，保存后自动加入「我要练」。'}{isTeacher ? `每首最多 ${MAX_SCORE_PAGES} 张谱图` : `每首最多 ${MAX_SCORE_PAGES} 页`}，单文件不超过 {UPLOAD_LIMIT_LABEL}。</DialogDescription>
         </DialogHeader>}
         <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4' : 'space-y-4'}>
         {!score && <div className="space-y-2"><Label htmlFor="score-upload-mode">上传方式</Label><Select value={uploadMode} disabled={saving || pdfBusy} onValueChange={setUploadMode}><SelectTrigger id="score-upload-mode" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="grouped">一份多页琴谱（多张图片属于同一首曲目）</SelectItem><SelectItem value="separate">批量独立琴谱（每个文件为一首曲目）</SelectItem></SelectContent></Select></div>}
