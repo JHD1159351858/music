@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
+import { PDFDocument } from 'pdf-lib'
 import { AUTH_SESSION_COOKIE, signAuthToken } from '@/lib/auth-session'
 import { uploadCozeFile } from '@/lib/coze-files'
 import { mockCozeBucket } from '@/test/coze-storage-fixture'
@@ -66,6 +67,69 @@ const scoreBody = (pages: ScorePage[]) => ({ user_id: student, title: '多页曲
 
 const coverPng = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da6364f80f00010501012718e3660000000049454e44ae426082', 'hex')
 const coverFile = (ownerId: string) => saveLocalFile(coverPng, '曲目封面.png', 'image/png', ownerId)
+
+async function pdfBytes(pageCount: number) {
+  const document = await PDFDocument.create()
+  for (let index = 0; index < pageCount; index++) document.addPage([300, 400 + index])
+  return new Uint8Array(await document.save())
+}
+
+async function uploadPersonalPdf(bytes: Uint8Array<ArrayBuffer>, type = 'application/pdf') {
+  const form = new FormData()
+  form.set('user_id', student)
+  form.set('file', new File([bytes], '个人曲集.pdf', { type }))
+  const { headers } = await request('/api/upload', student)
+  return uploadFile(new Request('http://localhost/api/upload', { method: 'POST', headers, body: form }))
+}
+
+for (const storage of ['local', 'coze'] as const) {
+  test(`personal PDF saved once in ${storage} is private, readable, queued and safe to retry`, async t => {
+    createLocalDatabaseClient()
+    process.env.ZHIYIN_FILE_STORAGE = storage
+    const bucket = storage === 'coze' ? await mockCozeBucket(t) : null
+    const bytes = await pdfBytes(3)
+    const upload = await uploadPersonalPdf(bytes, 'application/octet-stream')
+    assert.equal(upload.status, 200, await upload.clone().text())
+    const { fileId, type, name, url, receipt } = await upload.json()
+    assert.equal(type, 'application/pdf')
+    const page = { file_id: fileId, file_type: type, file_name: name, image_url: url, upload_receipt: receipt }
+    const body = { ...scoreBody([page]), id: 'c0000000-0000-4000-8000-000000000005' }
+    const generalReceipt = createScoreUploadReceipt({ fileId, ownerId: student, fileType: type })
+    assert.equal((await createScore(await request('/api/scores', student, scoreBody([{ ...page, upload_receipt: generalReceipt }])))).status, 403)
+    assert.equal((await createScore(await request('/api/scores', other, { ...body, user_id: other }))).status, 403)
+    assert.equal((await createScore(await request('/api/scores', student, scoreBody([page, await pageFile(student)])))).status, 400)
+    const created = await createScore(await request('/api/scores', student, body))
+    assert.equal(created.status, 201, await created.clone().text())
+    const createdScore = await created.json() as TeachingScore
+    assert.equal(createdScore.published, false)
+    const retry = await createScore(await request('/api/scores', student, { ...body, pages: [{ ...page, upload_receipt: null }] }))
+    assert.equal(retry.status, 200, await retry.clone().text())
+    const queued = await (await listPractice(await request('/api/practice-list', student))).json() as TeachingScore[]
+    assert.deepEqual(queued.map(score => score.id), [body.id])
+    const saved = await (await readScore(await request(`/api/scores/${body.id}`, student), context(body.id))).json() as TeachingScore
+    assert.deepEqual(saved.pages?.map(entry => [entry.file_id, entry.file_type]), [[fileId, type]])
+    assert.ok(saved.pages?.[0].image_url)
+    if (bucket) {
+      assert.equal(bucket.files.size, 1)
+      assert.deepEqual(bucket.files.get(fileId.slice(5)), Buffer.from(bytes))
+    } else {
+      const response = await downloadFile(await request(saved.pages[0].image_url, student), context(fileId.slice(6)))
+      assert.equal(response.status, 200)
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), Buffer.from(bytes))
+    }
+    assert.equal((await readScore(await request(`/api/scores/${body.id}`, other), context(body.id))).status, 404)
+  })
+}
+
+test('personal PDFs reject corrupt files, pasted URLs and more than 150 real pages', async () => {
+  createLocalDatabaseClient()
+  process.env.ZHIYIN_FILE_STORAGE = 'local'
+  assert.equal((await uploadPersonalPdf(new TextEncoder().encode('%PDF-1.7\ninvalid'))).status, 415)
+  assert.equal((await uploadPersonalPdf(await pdfBytes(151))).status, 400)
+  assert.equal((await uploadPersonalPdf(await pdfBytes(150))).status, 200)
+  const pasted = { file_id: null, file_name: '外链.pdf', file_type: 'application/pdf', image_url: 'https://example.com/score.pdf' }
+  assert.equal((await createScore(await request('/api/scores', student, scoreBody([pasted])))).status, 400)
+})
 
 test('independent score covers persist, renew in every score response and participate in retry identity', async () => {
   createLocalDatabaseClient()
@@ -411,8 +475,8 @@ test('all score pages enforce uploader ownership, actual MIME and image/PDF limi
   const foreign = await pageFile(other)
   const spoofedPdf = await pageFile(student, 'application/pdf')
   assert.equal((await createScore(await request('/api/scores', student, scoreBody([own, foreign])))).status, 403)
-  assert.equal((await createScore(await request('/api/scores', student, scoreBody([own, spoofedPdf])))).status, 400)
-  assert.equal((await createScore(await request('/api/scores', student, scoreBody([spoofedPdf])))).status, 400)
+  assert.equal((await createScore(await request('/api/scores', student, scoreBody([own, spoofedPdf])))).status, 403)
+  assert.equal((await createScore(await request('/api/scores', student, scoreBody([spoofedPdf])))).status, 403)
   const pdf = await pageFile(teacher, 'application/pdf')
   const teacherBody = { ...scoreBody([pdf]), user_id: teacher }
   const accepted = await createScore(await request('/api/scores', teacher, teacherBody))

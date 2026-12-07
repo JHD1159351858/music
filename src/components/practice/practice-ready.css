@@ -1,0 +1,102 @@
+.practice-ready {
+  width: min(100%, 35rem);
+  margin: auto;
+  padding: clamp(1.15rem, 3.5vw, 2.5rem);
+  color: #f5e8cb;
+  text-align: center;
+  border: 1px solid #917247;
+  border-radius: 1.25rem;
+  background: radial-gradient(ellipse at 30% 0, #30251a 0, transparent 70%), #171310;
+  box-shadow: 0 1.2rem 3rem #09070569, inset 0 1px #f7d49324;
+}
+.practice-ready-title h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.4rem, 3vw, 2.2rem);
+  line-height: 1.25;
+}
+.practice-ready-title p {
+  margin: .4rem 0 0;
+  font-size: .86rem;
+  color: #d3b889;
+  overflow-wrap: anywhere;
+}
+.practice-ready-instrument {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem clamp(1rem, 3vw, 2rem);
+  margin: clamp(1rem, 3vw, 1.65rem) 0;
+}
+.practice-ready-keyboard {
+  width: min(13.5rem, 100%);
+  padding: .8rem .45rem .35rem;
+  overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid #9c7f55;
+  border-radius: .7rem .7rem .45rem .45rem;
+  background: linear-gradient(175deg, #68523b, #271d16 12%, #392d20 18%, #15110e 36%);
+  box-shadow: 0 .32rem 0 #0e0b08, 0 .55rem .85rem #0008, inset 0 1px #e5c69073;
+}
+.practice-ready-keys {
+  display: flex;
+  height: 4.35rem;
+  padding-top: 2px;
+  background: #893f33;
+}
+.practice-ready-keys i {
+  position: relative;
+  flex: 1;
+  margin-right: 1px;
+  border-radius: 0 0 .18rem .18rem;
+  background: linear-gradient(#bba888, #f4ead5 17%, #e6d8b8 93%, #ad9572 95%);
+  box-shadow: inset 1px 0 #fff5;
+}
+.practice-ready-keys i:last-child { margin-right: 0; }
+.practice-ready-keys i[data-sharp]::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: -30%;
+  width: 60%;
+  height: 65%;
+  border-radius: 0 0 .12rem .12rem;
+  background: linear-gradient(85deg, #1a1612, #392e24 24%, #1c1714 74%, #0c0b0a);
+  box-shadow: 1px 3px 3px #251d1490, inset 0 -3px #45372b;
+}
+.practice-ready .practice-ready-start {
+  gap: .55rem;
+  min-height: 2.75rem;
+  padding-inline: 1.3rem;
+  border: 1px solid #eac178;
+  border-radius: 99px;
+  color: #23170c;
+  background: linear-gradient(#ffe4a9, #e9b862);
+}
+.practice-ready .practice-ready-start:hover { background: #ffe2a1; }
+.practice-ready-note {
+  max-width: 26rem;
+  margin: 0 auto;
+  color: #c9baa6;
+  font-size: .8rem;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+@media (max-width: 30rem) {
+  .practice-ready-keyboard { width: min(11rem, 100%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='paused']) .practice-ready-title h2 {
+    width: fit-content;
+    margin-inline: auto;
+    animation: piano-title-reveal .56s .1s ease-out backwards;
+  }
+  :root:not([data-motion='paused']) .practice-ready-keys i {
+    animation: practice-ready-note-on .42s ease-out;
+  }
+}
+@keyframes practice-ready-note-on {
+  45% { box-shadow: inset 0 -1.7rem 1.5rem -.7rem #eab259bf; }
+}

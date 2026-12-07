@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScoreCover } from '@/components/practice/score-cover'
+import { ScoreAtlas } from '@/components/practice/score-atlas'
 import { MusicWorldViewport } from '@/components/map/music-world-viewport'
 import { CHINA_COMPOSERS, CHINA_ERAS, EUROPE_COMPOSERS, EUROPE_ERAS } from '@/lib/composers'
 import { CHINA_MAP_REVISION, type MapKind, type MapMusician } from '@/lib/map-musician-types'
@@ -24,9 +25,9 @@ const MODULES: Record<GuestModulePath, { title: string; description: string }> =
 }
 
 const PIECES = [
-  { id: 'guest-moonlight', title: '月光奏鸣曲', composer: '贝多芬', period: '古典主义', cover_url: '/covers/moonlight.png', focus: '聆听持续三连音中的旋律线条，留意左右手音量的层次。' },
-  { id: 'guest-nocturne', title: '降E大调夜曲', composer: '肖邦', period: '浪漫主义', cover_url: '/covers/nocturne.png', focus: '从慢速练习开始，体会旋律的呼吸与伴奏的均匀。' },
-  { id: 'guest-pastoral', title: '牧童短笛', composer: '贺绿汀', period: '中国钢琴作品', cover_url: '/covers/pastoral.png', focus: '分别聆听两条旋律，练习声部之间的呼应与独立。' },
+  { id: 'guest-moonlight', title: '月光奏鸣曲', composer: '贝多芬', period: '19世纪', style: '古典主义', cover_url: '/covers/moonlight.png', focus: '聆听持续三连音中的旋律线条，留意左右手音量的层次。' },
+  { id: 'guest-nocturne', title: '降E大调夜曲', composer: '肖邦', period: '19世纪', style: '浪漫主义', cover_url: '/covers/nocturne.png', focus: '从慢速练习开始，体会旋律的呼吸与伴奏的均匀。' },
+  { id: 'guest-pastoral', title: '牧童短笛', composer: '贺绿汀', period: '20世纪', style: '中国钢琴作品', cover_url: '/covers/pastoral.png', focus: '分别聆听两条旋律，练习声部之间的呼应与独立。' },
 ]
 
 function LoginAction({ href, children }: { href: string; children: React.ReactNode }) {
@@ -54,17 +55,22 @@ export function GuestModule({ pathname }: { pathname: GuestModulePath }) {
 function GuestRepertoire({ loginHref }: { loginHref: string }) {
   const [query, setQuery] = useState('')
   const [selectedId, setSelectedId] = useState(PIECES[0].id)
-  const selected = PIECES.find(piece => piece.id === selectedId) ?? PIECES[0]
-  const pieces = PIECES.filter(piece => `${piece.title} ${piece.composer} ${piece.period}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const [composer, setComposer] = useState<string | null>(null)
+  const [period, setPeriod] = useState('all')
+  const candidates = PIECES.filter(piece => `${piece.title} ${piece.composer} ${piece.period} ${piece.style}`.toLowerCase().includes(query.trim().toLowerCase()))
+  const pieces = candidates.filter(piece => (!composer || piece.composer === composer) && (period === 'all' || piece.period === period))
+  const selected = pieces.find(piece => piece.id === selectedId) ?? pieces[0]
   return <div className="space-y-6">
-    <section aria-label="已选示例曲目" className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-8"><Badge variant="secondary">曲目展示示例</Badge><h2 className="font-serif text-3xl">{selected.title}</h2><p className="text-sm text-muted-foreground">{selected.composer} · {selected.period}</p><p className="max-w-lg text-sm leading-7 text-muted-foreground">{selected.focus}</p><LoginAction href={loginHref}><Play className="size-4" />登录后开始练习</LoginAction></div>
+    <ScoreAtlas scope="访客示例" catalog={PIECES} candidates={candidates} matchedCount={pieces.length}
+      composer={composer} period={period} onComposer={setComposer} onPeriod={setPeriod} />
+    {selected && <section aria-label="已选示例曲目" className="grid overflow-hidden rounded-xl border border-border bg-card md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="flex flex-col items-start justify-center gap-4 p-6 md:p-8"><Badge variant="secondary">曲目展示示例</Badge><h2 className="font-serif text-3xl">{selected.title}</h2><p className="text-sm text-muted-foreground">{selected.composer} · {selected.style}</p><p className="max-w-lg text-sm leading-7 text-muted-foreground">{selected.focus}</p><LoginAction href={loginHref}><Play className="size-4" />登录后开始练习</LoginAction></div>
       <div className="h-52 md:h-80"><ScoreCover score={selected} priority /></div>
-    </section>
+    </section>}
     <div className="relative max-w-md"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="搜索示例曲目" placeholder="搜索示例曲目、作曲家或时期" value={query} onChange={event => setQuery(event.target.value)} className="bg-card pl-9" /></div>
     <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-      {pieces.map(piece => <button key={piece.id} type="button" aria-label={`选择示例曲目${piece.title}`} aria-pressed={piece.id === selectedId} onClick={() => setSelectedId(piece.id)} className={cn('overflow-hidden rounded-xl border bg-card text-left transition hover:border-primary focus-visible:outline-2 focus-visible:outline-ring', piece.id === selectedId ? 'border-primary ring-1 ring-primary' : 'border-border')}>
-        <div className="h-44"><ScoreCover score={piece} /></div><div className="space-y-2 p-5"><div className="flex items-center justify-between gap-2"><h3 className="font-serif text-xl">{piece.title}</h3>{piece.id === selectedId && <Check className="size-4 text-primary" />}</div><p className="text-sm text-muted-foreground">{piece.composer}</p><Badge variant="outline">示例曲目</Badge></div>
+      {pieces.map(piece => <button key={piece.id} type="button" aria-label={`选择示例曲目${piece.title}`} aria-pressed={piece.id === selected?.id} onClick={() => setSelectedId(piece.id)} className={cn('overflow-hidden rounded-xl border bg-card text-left transition hover:border-primary focus-visible:outline-2 focus-visible:outline-ring', piece.id === selected?.id ? 'border-primary ring-1 ring-primary' : 'border-border')}>
+        <div className="h-44"><ScoreCover score={piece} /></div><div className="space-y-2 p-5"><div className="flex items-center justify-between gap-2"><h3 className="font-serif text-xl">{piece.title}</h3>{piece.id === selected?.id && <Check className="size-4 text-primary" />}</div><p className="text-sm text-muted-foreground">{piece.composer}</p><Badge variant="outline">示例曲目</Badge></div>
       </button>)}
     </div>
     {!pieces.length && <p role="status" className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">没有匹配的示例曲目，请换一个关键词。</p>}

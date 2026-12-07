@@ -33,9 +33,9 @@ test('suggests the dominant continuous run while bridging a single uncertain pag
   assert.deepEqual(suggestScorePdfPages(['other', 'uncertain']), [])
 })
 
-test('normalizes original PDF page ranges, supports gaps and retains natural order', () => {
-  assert.deepEqual(parseScorePdfRange(' 15–17，12、16，20 ', 124), { pages: [12, 15, 16, 17, 20] })
-  assert.equal(formatScorePdfRange([12, 15, 16, 17, 20]), '12, 15-17, 20')
+test('deduplicates original page ranges while keeping the specified order', () => {
+  assert.deepEqual(parseScorePdfRange(' 15–17，12、16，20 ', 124), { pages: [15, 16, 17, 12, 20] })
+  assert.equal(formatScorePdfRange([15, 16, 17, 12, 20]), '15-17, 12, 20')
 })
 
 test('rejects reversed, malformed and out-of-bounds page ranges', () => {

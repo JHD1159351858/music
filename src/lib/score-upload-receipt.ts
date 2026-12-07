@@ -4,17 +4,19 @@ import { authSecret } from './auth-session'
 const DOMAIN = 'zhiyin:score-upload-receipt:v1:'
 const LIFETIME_MS = 7 * 24 * 60 * 60_000
 
+type ReceiptPurpose = 'map-avatar' | 'score-cover' | 'score-pdf'
+
 interface ReceiptFile {
   fileId: string
   ownerId: string
   fileType: string
-  purpose?: 'map-avatar' | 'score-cover'
+  purpose?: ReceiptPurpose
 }
 
 interface ReceiptTarget {
   fileId: string
   ownerId: string
-  purpose?: 'map-avatar' | 'score-cover'
+  purpose?: ReceiptPurpose
 }
 
 interface ReceiptPayload {
@@ -23,7 +25,7 @@ interface ReceiptPayload {
   o: string
   t: string
   e: number
-  p?: 'map-avatar' | 'score-cover'
+  p?: ReceiptPurpose
 }
 
 function signature(encoded: string): string {

@@ -326,6 +326,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .journey-page[data-motion='running'] .journey-burst-icon { transition: scale 220ms ease-out, filter 220ms ease-out; }
   .journey-page[data-motion='running'] button:is(:hover, :focus-visible) .journey-burst-icon { scale: 1.18; }
+  .journey-page[data-motion='running'] button:active .journey-burst-icon { scale: 1.04; }
   .journey-page[data-motion='running'] button:is(:hover, :focus-visible) .module-note-burst,
   :root:not([data-motion='paused']) .concert-orbit-links a:is(:hover, :focus-visible) .module-note-burst { display: block; }
   .module-note-burst i { animation: module-note-burst 720ms cubic-bezier(.14,.65,.3,1) both; }
@@ -368,6 +369,8 @@
   letter-spacing: 0.04em;
   text-shadow: 0 2px 5px var(--background), 0 0 10px var(--background);
 }
+.journey-module:is(:hover, :focus-visible) .journey-module-copy strong { color: #fffaf0; }
+.journey-module:active .journey-module-copy strong { color: #ffad58; }
 .journey-module-wide { align-items: center; }
 .journey-module-wide .journey-module-visual {
   flex-direction: row;

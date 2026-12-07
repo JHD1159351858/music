@@ -88,7 +88,7 @@ export function parseScorePdfRange(input: string, total: number): { pages: numbe
     if (start < 1 || end < start || end > total) return { pages: [], error: `请输入 1 到 ${total} 之间、起点不大于终点的页码。` }
     for (let page = start; page <= end; page++) selected.add(page)
   }
-  return { pages: [...selected].sort((a, b) => a - b) }
+  return { pages: [...selected] }
 }
 
 export function formatScorePdfRange(pages: readonly number[]): string {

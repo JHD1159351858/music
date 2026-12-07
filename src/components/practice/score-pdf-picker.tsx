@@ -10,15 +10,16 @@ import { cn } from '@/lib/utils'
 import type { ScorePdfPreviewPage } from './score-pdf'
 import { formatScorePdfRange, parseScorePdfRange, suggestScorePdfPages } from './score-pdf-selection'
 
-export function ScorePdfPicker({ name, pages, busy, onCancel, onConfirm }: {
+export function ScorePdfPicker({ name, pages, initialSelection, busy, onCancel, onConfirm }: {
   name: string
   pages: ScorePdfPreviewPage[]
+  initialSelection?: number[]
   busy: boolean
   onCancel: () => void
   onConfirm: (groups: number[][]) => void
 }) {
   const [suggested] = useState(() => suggestScorePdfPages(pages.map(page => page.kind)))
-  const [groups, setGroups] = useState(() => [{ id: 'first', range: formatScorePdfRange(suggested.length ? suggested : pages.map(page => page.number)) }])
+  const [groups, setGroups] = useState(() => [{ id: 'first', range: formatScorePdfRange(initialSelection ?? suggested) }])
   const [activeId, setActiveId] = useState('first')
   const ranges = groups.map(group => parseScorePdfRange(group.range, pages.length))
   const activeIndex = groups.findIndex(group => group.id === activeId)
@@ -31,7 +32,7 @@ export function ScorePdfPicker({ name, pages, busy, onCancel, onConfirm }: {
   const toggle = (page: number, select: boolean) => {
     if (select) checked.add(page)
     else checked.delete(page)
-    setRange(activeId, formatScorePdfRange([...checked].sort((a, b) => a - b)))
+    setRange(activeId, formatScorePdfRange([...checked]))
   }
   const addGroup = () => {
     const id = crypto.randomUUID()
@@ -53,7 +54,7 @@ export function ScorePdfPicker({ name, pages, busy, onCancel, onConfirm }: {
       </div>
       <Button type="button" variant="ghost" size="sm" onClick={onCancel}>取消选页</Button>
     </div>
-    <p className="text-xs text-muted-foreground">点选缩略图或输入原 PDF 页码。若一本 PDF 有多首曲目，可为每首单独填写范围，每首最多 {MAX_SCORE_PAGES} 页。</p>
+    <p className="text-xs text-muted-foreground">点选缩略图或输入原 PDF 页码。输入 3, 1 即可把第 3 页放在第 1 页前面。每首曲目单独保存为一份 PDF，最多 {MAX_SCORE_PAGES} 页。</p>
     <div className="space-y-3">
       {groups.map((group, index) => {
         const range = ranges[index]
@@ -93,6 +94,6 @@ export function ScorePdfPicker({ name, pages, busy, onCancel, onConfirm }: {
         </label>)}
       </div>
     </div>
-    <div className="flex justify-end"><Button type="button" disabled={!valid || busy} onClick={() => onConfirm(ranges.map(range => range.pages))}>确认选页并转换 {groups.length} 份琴谱</Button></div>
+    <div className="flex justify-end"><Button type="button" disabled={!valid || busy} onClick={() => onConfirm(ranges.map(range => range.pages))}>使用选页生成 {groups.length} 份 PDF</Button></div>
   </fieldset>
 }

@@ -100,13 +100,17 @@ export async function validateScoreFiles(supabase: TeachingClient, user: Teachin
   for (const page of score.pages ?? getScorePages(score)) {
     if (!page.file_id && !page.image_url) throw new ApiError('请上传有效的琴谱文件')
     const type = page.file_id && !page.file_id.startsWith('local:')
-      ? await validateRemoteScoreFile(supabase, user, page)
+      ? await validateUploadedScoreFile(supabase, user, page)
       : await validateFileReference(supabase, user, page.file_id, page.image_url) ?? page.file_type
-    if (user.role === 'student' && (!page.file_id || !type?.startsWith('image/'))) throw new ApiError('个人琴谱请选择上传的图片文件')
+    if (user.role === 'student') {
+      if (!page.file_id || (!type?.startsWith('image/') && type !== 'application/pdf')) throw new ApiError('个人琴谱请选择上传的图片或 PDF 文件')
+      if (type !== 'application/pdf' && /\.pdf(?:\?|$)/i.test(page.file_name ?? page.image_url ?? '')) throw new ApiError('琴谱文件类型与 PDF 名称不符')
+      if (type === 'application/pdf' && page.file_id.startsWith('local:')) await validateUploadedScoreFile(supabase, user, page)
+    }
     if (type && !type.startsWith('image/') && type !== 'application/pdf') throw new ApiError('琴谱仅支持图片或 PDF')
     pages.push({ image_url: page.image_url ?? null, file_id: page.file_id ?? null, file_name: page.file_name ?? null, file_type: type ?? null })
   }
-  if (user.role === 'student' && !pages.length) throw new ApiError('个人琴谱请选择上传的图片文件')
+  if (user.role === 'student' && !pages.length) throw new ApiError('个人琴谱请选择上传的图片或 PDF 文件')
   if (pages.length > 1 && pages.some(page => !page.file_type?.startsWith('image/'))) throw new ApiError('多页琴谱仅支持图片，PDF 请单独上传')
   const first = pages[0] ?? { image_url: null, file_id: null, file_name: null, file_type: null }
   return { ...first, pages }
@@ -135,11 +139,11 @@ export async function validateScoreCover(supabase: TeachingClient, user: Teachin
   return { cover_file_id: fileId }
 }
 
-async function validateRemoteScoreFile(supabase: TeachingClient, user: TeachingProfile, page: ScorePage): Promise<string> {
+async function validateUploadedScoreFile(supabase: TeachingClient, user: TeachingProfile, page: ScorePage): Promise<string> {
   const fileId = page.file_id
   if (!fileId) throw new ApiError('请上传有效的琴谱文件')
   const receiptType = verifyScoreUploadReceipt(page.upload_receipt, { fileId, ownerId: user.id })
-  if (receiptType) return receiptType
+  if (receiptType && (user.role !== 'student' || receiptType !== 'application/pdf' || verifyScoreUploadReceipt(page.upload_receipt, { fileId, ownerId: user.id, purpose: 'score-pdf' }))) return receiptType
   const [legacy, paged] = await Promise.all([
     supabase.from('scores').select('file_type').eq('file_id', fileId).eq('owner_id', user.id).limit(1),
     supabase.from('scores').select('pages').contains('pages', [{ file_id: fileId }]).eq('owner_id', user.id).limit(1),
@@ -154,7 +158,7 @@ async function validateRemoteScoreFile(supabase: TeachingClient, user: TeachingP
       if (typeof stored === 'object' && stored !== null && 'file_id' in stored && stored.file_id === fileId && 'file_type' in stored && typeof stored.file_type === 'string' && stored.file_type) return stored.file_type
     }
   }
-  throw new ApiError('远端琴谱文件凭证无效或已过期，请重新上传', 403)
+  throw new ApiError('琴谱文件凭证无效或已过期，请重新上传', 403)
 }
 
 export async function validateFileReference(supabase: TeachingClient, user: TeachingProfile, fileId?: string | null, url?: string | null): Promise<string | null> {

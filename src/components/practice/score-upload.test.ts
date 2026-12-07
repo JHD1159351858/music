@@ -24,3 +24,20 @@ test('编辑已有谱页直接保留引用，不重新上传', async () => {
   const result = await uploadScorePages([{ id: 'first', file: null, uploaded }], async () => { throw new Error('不应重新上传') }, () => { throw new Error('不应更新原页') })
   assert.deepEqual(result, [uploaded])
 })
+
+test('图片最多同时上传三张，按原顺序保存', async () => {
+  const pages = Array.from({ length: 5 }, (_, i) => ({ id: String(i), file: new File(['page'], i + '.png'), uploaded: null }))
+  const finish: (() => void)[] = []
+  const result = uploadScorePages(pages, async (file, number) => {
+    await new Promise<void>(resolve => { finish[number - 1] = resolve })
+    return { fileId: file.name, name: file.name, type: 'image/png', url: '/test/' + file.name }
+  }, () => {})
+  assert.equal(finish.length, 3)
+  finish[2]()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(finish.length, 4)
+  finish[3]()
+  await new Promise(resolve => setImmediate(resolve))
+  for (const index of [4, 1, 0]) finish[index]()
+  assert.deepEqual((await result).map(file => file.name), pages.map(page => page.file.name))
+})
