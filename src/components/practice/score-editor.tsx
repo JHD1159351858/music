@@ -15,7 +15,7 @@ import { formatScorePdfRange } from './score-pdf-selection'
 import { ScorePdfPicker } from './score-pdf-picker'
 import { ScoreBatchList } from './score-batch-list'
 import { getAutomaticScoreCover, getUploadedScoreCover } from './score-file-cover'
-import { uploadPersonalScorePdf, DEPLOYMENT_UPLOAD_LIMIT, UPLOAD_LIMIT_LABEL } from './score-pdf-upload'
+import { DEPLOYMENT_UPLOAD_LIMIT, UPLOAD_LIMIT_LABEL } from './score-pdf-upload'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -238,13 +238,10 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
   const confirmPdf = (groups: number[][]) => {
     if (!pdfPreview) return
     const { file, pages, draft } = pdfPreview
-    void runPdf('正在整理已选谱页', async (signal, progress) => {
-      const { extractScorePdfs, extractScorePageImages } = await import('./score-pdf')
+    void runPdf('正在将谱页转为图片', async (signal, progress) => {
+      const { extractScorePageImages } = await import('./score-pdf')
       if (signal.aborted) return
-      const oversized = file.size > DEPLOYMENT_UPLOAD_LIMIT
-      const groupFiles = oversized
-        ? await extractScorePageImages(file, groups, pages.length, signal, progress)
-        : (await extractScorePdfs(file, groups, pages.length, signal, progress)).map(piece => [piece])
+      const groupFiles = await extractScorePageImages(file, groups, pages.length, signal, progress)
       if (signal.aborted) return
       const cover = usePdfCover && groups[0][0] !== 1 ? await getUploadedScoreCover(file, signal) : null
       if (signal.aborted) return
@@ -263,7 +260,7 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
         status: 'pending', error: '',
       }))
       setDrafts(all => draft ? all.flatMap(item => item.id === draft.id ? pieces : [item]) : [...all, ...pieces])
-      if (oversized) for (const piece of pieces) preUploadDraft(piece.id, piece.pages)
+      for (const piece of pieces) preUploadDraft(piece.id, piece.pages)
       setPdfPreview(null)
     }, '份')
   }
@@ -373,12 +370,6 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
       update(draft.id, { status: 'saving', error: '' })
       try {
 const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumber) => {
-          if (!isTeacher && isPdf(file)) {
-            const body = new FormData()
-            body.append('file', file)
-            body.append('user_id', userId)
-            return uploadPersonalScorePdf(body, setSaveStage)
-          }
           const page = draft.pages[pageNumber - 1]
           const inflight = page && page.file === file ? inFlightUploads.current.get(page.id) : undefined
           if (inflight) return inflight
@@ -443,7 +434,7 @@ const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumbe
   const content = <>
         {embedded ? <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">编辑琴谱信息</h2><p className="mt-1 text-xs text-muted-foreground">曲目封面与练习谱面分别维护</p></div><div className="flex shrink-0 items-center gap-1">{headerActions}<Button type="button" size="icon" variant="ghost" aria-label="关闭琴谱编辑面板" disabled={saving} onClick={close}><X className="size-4" /></Button></div></div> : <DialogHeader>
           <DialogTitle>{score ? '编辑琴谱属性与文件' : isTeacher ? '上传琴谱' : '上传个人琴谱'}</DialogTitle>
-          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '选择 PDF 后先确认页码，每首曲目的所选页会保存。超大 PDF 会自动逐页转为图片。个人琴谱仅本人可见，保存后自动加入「我要练」。'}{isTeacher ? `每首最多 ${MAX_SCORE_PAGES} 张谱图` : `每首最多 ${MAX_SCORE_PAGES} 页`}，单文件不超过 {UPLOAD_LIMIT_LABEL}。</DialogDescription>
+          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '选择 PDF 后先确认页码，所选页会逐页转为图片保存。个人琴谱仅本人可见，保存后自动加入「我要练」。'}{isTeacher ? `每首最多 ${MAX_SCORE_PAGES} 张谱图` : `每首最多 ${MAX_SCORE_PAGES} 页`}，单文件不超过 {UPLOAD_LIMIT_LABEL}。</DialogDescription>
         </DialogHeader>}
         <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4' : 'space-y-4'}>
         {!score && <div className="space-y-2"><Label htmlFor="score-upload-mode">上传方式</Label><Select value={uploadMode} disabled={saving || pdfBusy} onValueChange={setUploadMode}><SelectTrigger id="score-upload-mode" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="grouped">一份多页琴谱（多张图片属于同一首曲目）</SelectItem><SelectItem value="separate">批量独立琴谱（每个文件为一首曲目）</SelectItem></SelectContent></Select></div>}
@@ -507,7 +498,7 @@ const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumbe
 {(() => {
               const active = Object.values(preUpload).filter((value) => value.done < value.total)
               const preUploadLabel = active.length ? `正在预上传 ${active.reduce((sum, value) => sum + value.done, 0)} / ${active.reduce((sum, value) => sum + value.total, 0)} 页…` : null
-              return batch || completed ? `${completed} / ${drafts.length} 份已保存${saveStage ? ` · ${saveStage}` : preUploadLabel ? ` · ${preUploadLabel}` : ''}` : saveStage ?? preUploadLabel ?? (drafts.some(draft => draft.pdf) ? '每首曲目的所选页保存为一份琴谱，超大 PDF 自动逐页转为图片' : '同一琴谱的多张图片共用曲目属性，按页序保存')
+              return batch || completed ? `${completed} / ${drafts.length} 份已保存${saveStage ? ` · ${saveStage}` : preUploadLabel ? ` · ${preUploadLabel}` : ''}` : saveStage ?? preUploadLabel ?? (drafts.some(draft => draft.pdf) ? '所选页逐页转为图片保存，练习时长与页序不变' : '同一琴谱的多张图片共用曲目属性，按页序保存')
             })()}
           </span>
           {pending.length ? <Button onClick={save} disabled={saving || pdfBusy} className="shrink-0 gap-2">{saving && <Loader2 className="h-4 w-4 animate-spin" />}{saving ? '正在保存…' : drafts.some((d) => d.status === 'error') ? `重试未成功的 ${pending.length} 份` : score ? '保存修改' : `保存 ${pending.length} 份琴谱`}</Button> : <Button onClick={close}>{completed ? '完成' : '关闭'}</Button>}

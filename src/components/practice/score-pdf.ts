@@ -55,25 +55,6 @@ async function readPdf<T>(file: File, signal: AbortSignal, read: (pdf: PDFDocume
   }
 }
 
-async function loadScorePdfFile(file: File, signal: AbortSignal) {
-  signal.throwIfAborted()
-  const { PDFDocument } = await import('pdf-lib')
-  const bytes = await file.arrayBuffer()
-  signal.throwIfAborted()
-  let pdf: import('pdf-lib').PDFDocument
-  let count: number
-  try {
-    pdf = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
-    count = pdf.isEncrypted ? 0 : pdf.getPageCount()
-  } catch {
-    throw new Error('无法读取 PDF，文件可能已损坏。请重新导出或选择另一份 PDF。')
-  }
-  signal.throwIfAborted()
-  if (pdf.isEncrypted) throw new Error('这份 PDF 已加密。请使用未加密的副本重新导入。')
-  if (!count) throw new Error('这份 PDF 没有可导入的页面。')
-  return pdf
-}
-
 export async function readScorePdfPage<T>(pdf: PDFDocumentProxy, number: number, edge: number, signal: AbortSignal, read: (canvas: HTMLCanvasElement) => T | Promise<T>): Promise<T> {
   signal.throwIfAborted()
   const page = await pdf.getPage(number)
@@ -121,50 +102,7 @@ export async function scanScorePdf(file: File, signal: AbortSignal, onProgress: 
   })
 }
 
-export async function extractScorePdfs(file: File, groups: readonly (readonly number[])[], totalPages: number, signal: AbortSignal, onProgress: Progress): Promise<File[]> {
-  signal.throwIfAborted()
-  if (!groups.length || groups.some(group => !group.length || group.length > MAX_SCORE_PAGES)) {
-    throw new Error(`每份琴谱须选择 1 至 ${MAX_SCORE_PAGES} 页。`)
-  }
-  if (groups.some(group => group.some(number => !Number.isInteger(number) || number < 1 || number > totalPages))) {
-    throw new Error('选中的页码超出这份 PDF 的范围。')
-  }
-
-  const files: File[] = []
-  let source: import('pdf-lib').PDFDocument | undefined
-  onProgress(0, groups.length)
-  for (const group of groups) {
-    signal.throwIfAborted()
-    if (group.length === totalPages && group.every((number, index) => number === index + 1)) {
-      files.push(file)
-    } else {
-      const { PDFDocument, PDFNull } = await import('pdf-lib')
-      source ??= await loadScorePdfFile(file, signal)
-      signal.throwIfAborted()
-      const output = await PDFDocument.create()
-      const indices = group.map(number => number - 1)
-      const selected = new Set(indices)
-      const omitted = source.getPages().filter((_, index) => !selected.has(index))
-      // A cross-page annotation could otherwise copy an omitted page and its scan as hidden objects.
-      for (const page of omitted) source.context.assign(page.ref, PDFNull)
-      try {
-        const pages = await output.copyPages(source, indices)
-        for (const page of pages) output.addPage(page)
-      } finally {
-        for (const page of omitted) source.context.assign(page.ref, page.node)
-      }
-      signal.throwIfAborted()
-      const bytes = await output.save()
-      const name = groups.length > 1 ? `${file.name.replace(/\.pdf$/i, '')}（曲目 ${files.length + 1}）.pdf` : file.name
-      files.push(new File([new Uint8Array(bytes)], name, { type: 'application/pdf' }))
-    }
-    signal.throwIfAborted()
-    onProgress(files.length, groups.length)
-  }
-  return files
-}
-
-// Renders every selected page as a standalone JPEG so oversized PDFs avoid the proxy body limit.
+// Renders every selected page as a standalone JPEG, so the whole PDF (any size) is saved page by page.
 export async function extractScorePageImages(file: File, groups: readonly (readonly number[])[], totalPages: number, signal: AbortSignal, onProgress: Progress): Promise<File[][]> {
   signal.throwIfAborted()
   if (!groups.length || groups.some(group => !group.length || group.length > MAX_SCORE_PAGES)) {

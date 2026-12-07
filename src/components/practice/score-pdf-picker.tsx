@@ -54,7 +54,7 @@ export function ScorePdfPicker({ name, pages, initialSelection, busy, onCancel, 
       </div>
       <Button type="button" variant="ghost" size="sm" onClick={onCancel}>取消选页</Button>
     </div>
-    <p className="text-xs text-muted-foreground">点选缩略图或输入原 PDF 页码。输入 3, 1 即可把第 3 页放在第 1 页前面。每首曲目单独保存为一份 PDF，最多 {MAX_SCORE_PAGES} 页。</p>
+    <p className="text-xs text-muted-foreground">点选缩略图或输入原 PDF 页码。输入 3, 1 即可把第 3 页放在第 1 页前面。每首曲目的所选页会逐页转为图片保存，最多 {MAX_SCORE_PAGES} 页。</p>
     <div className="space-y-3">
       {groups.map((group, index) => {
         const range = ranges[index]
