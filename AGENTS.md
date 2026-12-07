@@ -12,6 +12,7 @@
 ## 关键约定
 - 身份：超星认证中心的一次性票据由服务端验证，再建立 HttpOnly 签名会话；教师须额外安全密码校验。`src/lib/user-context.tsx` 仅读取服务端会话，不信任 localStorage 或请求 user_id 作为身份来源。登录账号区优先显示真实姓名，已验票的姓名、学工号、学校等白名单资料存于仅服务端可访问的 `auth_identities`；本人通过 `/api/auth/session` 读取。社区仍使用 `profiles.nickname`，不公开私有认证资料。
 - 数据：本机默认 SQLite（`data/zhiyin.sqlite`，`src/lib/local-database.ts` 自动建库），可设 `ZHIYIN_DATA_DIR` 指定持久目录；业务 CRUD 一律走 `/api/*` + `createSupabaseServer()` 统一数据入口。`ZHIYIN_STORAGE_MODE=supabase` 可使用原 Supabase／PolarDB 配置；远程 schema 在 `src/db/schema.ts`，迁移在 `drizzle/`。
+- 敏感文件不入库：`zhiyin-secrets.env`、`.env.production` 及 `.python-runtime/`、`.python-packages/`（构建产物）已在 .gitignore 中，任何情况下不得 add/commit/push 到 git；这些仅存在于本地工作区供运行使用。构建产物由 build.sh 自动生成。
 - LLM：`coder-coding-dev-sdk` LLMClient，对话统一走 `/api/chat`（SSE 流式），前端用 `src/components/chat-panel.tsx`（Reader 逐块渲染）
 - 文件：录音、谱图、头像与视频统一走 `/api/upload`。扣子预览和部署使用项目绑定的 Coze 对象存储，数据库保留 `coze:` 文件编号。独立本机开发可使用 `data/uploads` 与 `local:` 文件编号。
 - 琴谱上传（`src/components/practice/score-editor.tsx`）：**选文件后即后台预上传谱页**（`uploadPage`/`inFlightUploads` 防重复，状态区显示"正在预上传 N / M 页"），保存时 `uploadScorePages` 直接复用 `page.uploaded` 不再串行等待；未保存关闭/移除时由 `pageCleanup`（与 `coverCleanup` 同机制）调用 DELETE 清理孤儿文件。`/api/upload` 的 POST `purpose` 支持 `map-avatar | score-cover | score-page | score-pdf`（`score-page` 放行 PDF 不做栅格校验；学生 PDF 走 `score-pdf` 由服务端校验页数 1..MAX_SCORE_PAGES），DELETE 校验 `score-cover`/`score-page` receipt 且未关联 scores（`cover_file_id` / `pages` jsonb）才删除。学生选 PDF 走"选页合并保存"（`ScorePdfPicker` + `uploadPersonalScorePdf` XHR 进度上传），教师 PDF 可逐首独立保存。
