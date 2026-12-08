@@ -632,3 +632,6 @@
 
 .journey-progress-trigger { position: absolute; z-index: 5; left: clamp(1rem, 3vw, 3.75rem); top: clamp(4.2rem, 10dvh, 6rem); border-radius: 2rem; }
 @media (max-width: 767px) { .journey-progress-trigger { position: relative; inset: auto; align-self: center; margin-block: .25rem .75rem; } }
+
+/* 部署外壳注入的扣子品牌徽标（coze-coding-branding-script 动态创建，仅线上存在），隐藏右下角浮标 */
+#coze-coding-badge { display: none !important; }
