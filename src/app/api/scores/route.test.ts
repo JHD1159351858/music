@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { PDFDocument } from 'pdf-lib'
+import { MAX_SCORE_PAGES } from '@/lib/score-pages'
 import { AUTH_SESSION_COOKIE, signAuthToken } from '@/lib/auth-session'
 import { uploadCozeFile } from '@/lib/coze-files'
 import { mockCozeBucket } from '@/test/coze-storage-fixture'
@@ -123,12 +124,12 @@ for (const storage of ['local', 'coze'] as const) {
   })
 }
 
-test('personal PDFs reject corrupt files, pasted URLs and more than 150 real pages', async () => {
+test('personal PDFs reject corrupt files, pasted URLs and more than 1000 real pages', async () => {
   createLocalDatabaseClient()
   process.env.ZHIYIN_FILE_STORAGE = 'local'
   assert.equal((await uploadPersonalPdf(new TextEncoder().encode('%PDF-1.7\ninvalid'))).status, 415)
-  assert.equal((await uploadPersonalPdf(await pdfBytes(151))).status, 400)
-  assert.equal((await uploadPersonalPdf(await pdfBytes(150))).status, 200)
+  assert.equal((await uploadPersonalPdf(await pdfBytes(1001))).status, 400)
+  assert.equal((await uploadPersonalPdf(await pdfBytes(1000))).status, 200)
   const pasted = { file_id: null, file_name: '外链.pdf', file_type: 'application/pdf', image_url: 'https://example.com/score.pdf' }
   assert.equal((await createScore(await request('/api/scores', student, scoreBody([pasted])))).status, 400)
 })
@@ -489,10 +490,10 @@ test('all score pages enforce uploader ownership, actual MIME and image/PDF limi
   assert.equal((await createScore(await request('/api/scores', teacher, { ...teacherBody, pages: [pdf, await pageFile(teacher)] }))).status, 400)
 })
 
-test('score creation and editing accept 150 pages and reject 151', async () => {
+test('score creation and editing accept 1000 pages and reject 1001', async () => {
   createLocalDatabaseClient()
   const page = await pageFile(student)
-  const pages = Array.from({ length: 150 }, (_, index) => ({ ...page, file_name: `琴谱第 ${index + 1} 页.png` }))
+  const pages = Array.from({ length: MAX_SCORE_PAGES }, (_, index) => ({ ...page, file_name: `琴谱第 ${index + 1} 页.png` }))
   const created = await createScore(await request('/api/scores', student, scoreBody(pages)))
   assert.equal(created.status, 201, await created.clone().text())
   const saved = await created.json() as TeachingScore
@@ -506,10 +507,10 @@ test('score creation and editing accept 150 pages and reject 151', async () => {
   const tooMany = [...pages, page]
   const rejectedCreate = await createScore(await request('/api/scores', student, scoreBody(tooMany)))
   assert.equal(rejectedCreate.status, 400)
-  assert.match(await rejectedCreate.text(), /150 页/)
+  assert.match(await rejectedCreate.text(), /1000 页/)
   const rejectedEdit = await editScore(await request(`/api/scores/${saved.id}`, student, { user_id: student, pages: tooMany }), context(saved.id))
   assert.equal(rejectedEdit.status, 400)
-  assert.match(await rejectedEdit.text(), /150 页/)
+  assert.match(await rejectedEdit.text(), /1000 页/)
 })
 
 test('second page downloads and URL renewal obey score publication and class scope', async () => {

@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { SearchClient, type WebItem } from 'coze-coding-dev-sdk'
 import { AUTH_SESSION_COOKIE, signAuthToken } from './auth-session'
 import { saveAnalysisHistory } from './analysis-history'
 import { parseNotation, type AnalysisResult } from './score-analysis'
@@ -23,15 +21,14 @@ async function openGuideRoute() {
   return import('../app/api/analysis/history/[id]/guide/route')
 }
 
-function isolate(t: TestContext, searchUrl?: string) {
+function isolate(t: TestContext) {
   const directory = mkdtempSync(path.join(tmpdir(), 'zhiyin-score-guide-'))
   for (const [key, value] of Object.entries({
     ZHIYIN_DATA_DIR: directory,
     ZHIYIN_STORAGE_MODE: 'local',
     ZHIYIN_SESSION_SECRET: 'isolated-score-guide-test-secret-at-least-32',
     ZHIYIN_STUDENT_TEST_MODE: 'false',
-    CODER_CODING_API_KEY: searchUrl ? 'local-guide-fixture' : '',
-    ...(searchUrl && { CODER_CODING_BASE_URL: searchUrl }),
+    COZE_API_TOKEN: 'isolated-guide-fixture',
   })) {
     const old = process.env[key]
     process.env[key] = value
@@ -86,6 +83,7 @@ test('a prior analysis gains grounded guide fields and saves them in the same ow
 test('a similar title by another creator stays unverified when search is unavailable', async t => {
   const client = isolate(t)
   const { POST } = await openGuideRoute()
+  t.mock.method(SearchClient.prototype, 'webSearch', async () => { throw new Error('search unavailable') })
   const id = await saveAnalysisHistory(client, owner, { ...prelude(), composer: '另一位作曲家' })
   const response = await POST(await request(id, 'POST'), { params: Promise.resolve({ id }) })
   assert.equal(response.status, 200)
@@ -126,21 +124,17 @@ test('new analysis publishes course fields with the source each field came from'
 test('configured public search requires the work and composer to match the same published evidence', async t => {
   const { POST } = await openGuideRoute()
   let searches = 0
-  const server = createServer((request, response) => {
-    assert.equal(request.url, '/v1/sdk/search/query')
+  const items: WebItem[] = [
+    { id: '1', sort_id: 1, title: 'Archive program notes', url: 'https://music.university.edu/other', snippet: 'Cloud Etude (2025) was written by another composer. Eliza Ford is featured in a later concert.', auth_info_des: '', auth_info_level: 0 },
+    { id: '2', sort_id: 2, title: 'Cloud Etude by Eliza Ford', url: 'https://music.university.edu/cloud', snippet: 'Cloud Etude (1997) by Eliza Ford premiered on the university recital series.', auth_info_des: '', auth_info_level: 0 },
+    { id: '3', sort_id: 3, title: 'Composer biography: Eliza Ford', url: 'https://music.university.edu/ford', snippet: 'Eliza Ford is a composer and conductor.', auth_info_des: '', auth_info_level: 0 },
+    { id: '4', sort_id: 4, title: 'Cloud Etude (2030) by Eliza Ford', url: 'https://unverified.invalid/cloud', snippet: 'Cloud Etude (2030) by Eliza Ford.', auth_info_des: '', auth_info_level: 0 },
+  ]
+  t.mock.method(SearchClient.prototype, 'webSearch', async (_query: string, count?: number) => {
     searches += 1
-    response.setHeader('content-type', 'application/json')
-    response.end(JSON.stringify({ code: 200, data: [
-      { title: 'Archive program notes', url: 'https://music.university.edu/other', snippet: 'Cloud Etude (2025) was written by another composer. Eliza Ford is featured in a later concert.' },
-      { title: 'Cloud Etude by Eliza Ford', url: 'https://music.university.edu/cloud', snippet: 'Cloud Etude (1997) by Eliza Ford premiered on the university recital series.' },
-      { title: 'Composer biography: Eliza Ford', url: 'https://music.university.edu/ford', snippet: 'Eliza Ford is a composer and conductor.' },
-      { title: 'Cloud Etude (2030) by Eliza Ford', url: 'https://unverified.invalid/cloud', snippet: 'Cloud Etude (2030) by Eliza Ford.' },
-    ] }))
+    return { web_items: items.slice(0, count ?? items.length), image_items: [] }
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
-  const client = isolate(t, `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1/sdk`)
+  const client = isolate(t)
   const id = await saveAnalysisHistory(client, owner, parseNotation('X:1\nT:Cloud Etude\nC:Eliza Ford\nK:C\nC D E F'))
   const context = { params: Promise.resolve({ id }) }
   const response = await POST(await request(id, 'POST'), context)

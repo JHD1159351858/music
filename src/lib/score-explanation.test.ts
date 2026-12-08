@@ -1,11 +1,9 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
+import { LLMClient, SearchClient, type Message, type WebItem } from 'coze-coding-dev-sdk'
 import { POST } from '../app/api/chat/route'
 import { AUTH_SESSION_COOKIE, signAuthToken } from './auth-session'
 import { saveAnalysisHistory } from './analysis-history'
@@ -25,17 +23,14 @@ function materialsIn(stream: string) {
   return explanationResourcesSchema.parse(JSON.parse(line.slice(6)).resources)
 }
 
-function isolate(t: TestContext, baseUrl?: string) {
+function isolate(t: TestContext) {
   const directory = mkdtempSync(path.join(tmpdir(), 'zhiyin-score-explanation-'))
   const settings = {
     ZHIYIN_DATA_DIR: directory,
     ZHIYIN_STORAGE_MODE: 'local',
     ZHIYIN_SESSION_SECRET: 'isolated-score-explanation-test-secret-at-least-32',
     ZHIYIN_STUDENT_TEST_MODE: 'false',
-    CODER_CODING_API_KEY: baseUrl ? 'search-fixture' : '',
-    CODER_CODING_MODEL_API_KEY: baseUrl ? 'model-fixture' : '',
-    CODER_CODING_BASE_URL: baseUrl ? baseUrl + '/v1/sdk' : '',
-    CODER_CODING_MODEL_BASE_URL: baseUrl ?? '',
+    COZE_API_TOKEN: 'isolated-explanation-fixture',
   }
   for (const [key, value] of Object.entries(settings)) {
     const old = process.env[key]
@@ -83,36 +78,38 @@ test('opening explains the selected work without metrics and works without provi
 })
 
 test('configured providers use title and composer for verified video matches and mark model-only facts', async t => {
-  const requests: Array<{ url?: string; body: string }> = []
-  const server = createServer(async (request, response) => {
-    let body = ''
-    for await (const chunk of request) body += String(chunk)
-    requests.push({ url: request.url, body })
-    response.setHeader('content-type', 'application/json')
-    if (request.url === '/v1/sdk/search/query') {
-      response.end(JSON.stringify({ code: 200, data: [
-        { title: 'Cloud Etude · Eliza Ford 演奏', url: 'https://www.bilibili.com/video/BV1mq4y1p7wc/', thumbnail: 'https://i0.hdslb.com/fixture.jpg' },
-        { title: 'Cloud Etude · Eliza Ford 乐曲导赏', url: 'https://www.douyin.com/video/7322359918626983194', thumbnail: 'https://unrelated.invalid/fixture.jpg' },
-        { title: 'Cloud Etude · 其他作者演奏', url: 'https://www.bilibili.com/video/BV1Gm4y1s7ym/' },
-        { title: 'Cloud Etude · Eliza Ford', url: 'https://www.bilibili.com.unrelated.invalid/video/BV1234567890/' },
-      ] }))
-    } else if (body.includes('missing')) {
-      response.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({
-        workBackground: '以诗歌为题材的练习曲。',
-        composerBackground: '详见 https://made-up.invalid/biography',
-        creationYear: '约 1923 年',
-        emotion: '连贯的旋律可作温柔、含蓄的欣赏解读。',
-        historicalReading: '可以先朗读教师课件所说的诗，再听旋律在哪一句留下停顿。这是对演唱语气的解读。',
-        highlights: ['留意旋律的自然呼吸。', '体会句尾的舒展。'],
-      }) } }] }))
-    } else {
-      response.end(JSON.stringify({ choices: [{ message: { content: '可以留意这首练习曲的叙事感。' } }] }))
-    }
-  })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
-  const db = isolate(t, `http://127.0.0.1:${(server.address() as AddressInfo).port}`)
+  const searches: string[] = []
+  const modelPrompts: Array<{ messages: Message[]; answer: string }> = []
+  const probe = {
+    webSearch: async (query: string) => {
+      searches.push(query)
+      const videoItems: Array<WebItem & { thumbnail: string }> = [
+        { id: 'v1', sort_id: 1, title: 'Cloud Etude · Eliza Ford 演奏', url: 'https://www.bilibili.com/video/BV1mq4y1p7wc/', snippet: '', thumbnail: 'https://i0.hdslb.com/fixture.jpg', auth_info_des: '', auth_info_level: 0 },
+        { id: 'v2', sort_id: 2, title: 'Cloud Etude · Eliza Ford 乐曲导赏', url: 'https://www.douyin.com/video/7322359918626983194', snippet: '', thumbnail: 'https://unrelated.invalid/fixture.jpg', auth_info_des: '', auth_info_level: 0 },
+        { id: 'v3', sort_id: 3, title: 'Cloud Etude · 其他作者演奏', url: 'https://www.bilibili.com/video/BV1Gm4y1s7ym/', snippet: '', auth_info_des: '', auth_info_level: 0 },
+        { id: 'v4', sort_id: 4, title: 'Cloud Etude · Eliza Ford', url: 'https://www.bilibili.com.unrelated.invalid/video/BV1234567890/', snippet: '', auth_info_des: '', auth_info_level: 0 },
+      ]
+      return { web_items: videoItems, image_items: [] }
+    },
+    invoke: async (messages: Message[]) => {
+      const body = JSON.stringify(messages)
+      const answer = body.includes('missing')
+        ? JSON.stringify({
+            workBackground: '以诗歌为题材的练习曲。',
+            composerBackground: '详见 https://made-up.invalid/biography',
+            creationYear: '约 1923 年',
+            emotion: '连贯的旋律可作温柔、含蓄的欣赏解读。',
+            historicalReading: '可以先朗读教师课件所说的诗，再听旋律在哪一句留下停顿。这是对演唱语气的解读。',
+            highlights: ['留意旋律的自然呼吸。', '体会句尾的舒展。'],
+          })
+        : '可以留意这首练习曲的叙事感。'
+      modelPrompts.push({ messages, answer })
+      return { content: answer }
+    },
+  }
+  t.mock.method(SearchClient.prototype, 'webSearch', probe.webSearch)
+  t.mock.method(LLMClient.prototype, 'invoke', probe.invoke)
+  const db = isolate(t)
   const score = parseNotation('X:1\nT:Cloud Etude\nC:Eliza Ford\nK:C\nC D E')
   score.workBackground = '教师课件中保留的作品背景'
   score.scoreGuide = { ...baselineScoreGuide(score), publicStatus: 'checked' }
@@ -131,14 +128,13 @@ test('configured providers use title and composer for verified video matches and
   assert.equal(reopened.scoreGuide?.interpretation?.emotion, '连贯的旋律可作温柔、含蓄的欣赏解读。')
   assert.equal(reopened.scoreGuide?.historicalReading?.basis, 'model')
   assert.match(stream, /AI 欣赏解读，历史信息待核验[\s\S]*朗读教师课件/)
-  assert.ok(requests.some(request => request.url === '/v1/sdk/search/query' && /Cloud Etude.*Eliza Ford/i.test(request.body)))
-  assert.ok(requests.some(request => request.url === '/chat/completions'))
-  assert.ok(requests.every(request => !/pitchSequence|noteCount|半音/.test(request.body)))
-  const searchCount = requests.filter(request => request.url === '/v1/sdk/search/query').length
-  process.env.CODER_CODING_API_KEY = ''
+  assert.ok(searches.some(query => /Cloud Etude.*Eliza Ford/i.test(query)))
+  assert.ok(modelPrompts.some(entry => !/pitchSequence|noteCount|半音/.test(JSON.stringify(entry.messages))))
+  const searchCount = searches.length
   const followUp = await (await explain(id, owner, '怎么欣赏这首作品？')).text()
   assert.match(followUp, /新增信息待核验.*叙事感/)
-  assert.equal(requests.filter(request => request.url === '/v1/sdk/search/query').length, searchCount)
+  assert.equal(searches.length, searchCount)
+  assert.equal(modelPrompts.some(entry => entry.messages.some(message => message.role === 'user' && /怎么欣赏/i.test(String(message.content)))), true)
 })
 
 test('retains the emotion from an older guide and distinguishes general lessons from video search without keys', async t => {

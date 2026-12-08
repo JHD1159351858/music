@@ -1,4 +1,4 @@
-import { LLMClient, Config, type Message } from 'coder-coding-dev-sdk'
+import { LLMClient, Config, HeaderUtils, type Message } from 'coze-coding-dev-sdk'
 import { z } from 'zod'
 import { actor, apiRoute, ApiError, readJson } from '@/lib/teaching-server'
 import { retrieveKnowledge } from '@/lib/course-knowledge'
@@ -55,9 +55,9 @@ export async function POST(request: Request) {
           if (!knowledge.length && !composer && !score) {
             emit({ content: '这部分超出已收录范围。请查阅课程知识库，或请任课教师补充相关资料后再提问。涉及演奏水平与艺术处理，请以任课教师指导为准。' })
           } else {
-            const client = new LLMClient(new Config())
+            const client = new LLMClient(new Config(), HeaderUtils.extractForwardHeaders(request.headers))
             const llmMessages: Message[] = [{ role: 'system', content: systemPrompt }, ...messages]
-            for await (const chunk of client.stream(llmMessages, { temperature: 0.2, maxTokens: 2048 })) {
+            for await (const chunk of client.stream(llmMessages, { temperature: 0.2 })) {
               if (request.signal.aborted) break
               if (chunk.content) emit({ content: chunk.content })
             }

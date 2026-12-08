@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { LLMClient, Config, type Message } from 'coder-coding-dev-sdk'
+import { LLMClient, Config, HeaderUtils, type Message } from 'coze-coding-dev-sdk'
 import { z } from 'zod'
 import { actor, apiRoute, ApiError, readJson } from '@/lib/teaching-server'
 import { normalizeImageAnalysis, parseNotation, type AnalysisResult } from '@/lib/score-analysis'
@@ -36,9 +36,9 @@ export async function POST(request: Request) {
       if (input.fileName) result.fileName = input.fileName.replace(/[\\/\u0000-\u001f\u007f]/g, '_')
     } else {
       try {
-        const client = new LLMClient(new Config())
+        const client = new LLMClient(new Config(), HeaderUtils.extractForwardHeaders(request.headers))
         const message: Message = { role: 'user', content: [{ type: 'text', text: '请完整识别这张乐谱，不确定的指标留空。' }, { type: 'image_url', image_url: { url: input.image, detail: 'high' } }] }
-        const response = await client.invoke([{ role: 'system', content: imagePrompt }, message], { temperature: 0.1, maxTokens: 16000 })
+        const response = await client.invoke([{ role: 'system', content: imagePrompt }, message], { temperature: 0.1 })
         const match = response.content.trim().match(/\{[\s\S]*\}/)
         if (!match) throw new ApiError('识别结果格式异常，请重试或使用结构化记谱', 502)
         const parsed: unknown = JSON.parse(match[0])

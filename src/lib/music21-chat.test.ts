@@ -1,40 +1,28 @@
 import assert from 'node:assert/strict'
-import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
+import { LLMClient, type Message } from 'coze-coding-dev-sdk'
 import { POST } from '../app/api/chat/route'
 import { AUTH_SESSION_COOKIE, signAuthToken } from './auth-session'
 import { createScoreAnalysisReceipt } from './score-analysis-receipt'
 import { createLocalDatabaseClient } from './local-database'
 
-test('verified music21 results unlock grounded chat without course entries; forged results do not', async () => {
-  const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET', 'ZHIYIN_STUDENT_TEST_MODE', 'CODER_CODING_API_KEY', 'CODER_CODING_MODEL_API_KEY', 'CODER_CODING_BASE_URL', 'CODER_CODING_MODEL_BASE_URL'] as const
+test('verified music21 results unlock grounded chat without course entries; forged results do not', async t => {
+  const keys = ['ZHIYIN_DATA_DIR', 'ZHIYIN_STORAGE_MODE', 'ZHIYIN_SESSION_SECRET', 'ZHIYIN_STUDENT_TEST_MODE', 'COZE_API_TOKEN'] as const
   const before = Object.fromEntries(keys.map(key => [key, process.env[key]]))
   const directory = mkdtempSync(path.join(tmpdir(), 'zhiyin-music21-chat-'))
   const prompts: string[] = []
-  const server = createServer(async (request, response) => {
-    const chunks: Buffer[] = []
-    for await (const chunk of request) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)))
-    const body = JSON.parse(Buffer.concat(chunks).toString()) as { messages: Array<{ role: string; content: string }> }
-    prompts.push(body.messages.find(message => message.role === 'system')?.content ?? '')
-    response.setHeader('content-type', 'text/event-stream')
-    response.end('data: {"choices":[{"delta":{"content":"第2小节读取到 G4，这是谱面数据。"}}]}\n\ndata: [DONE]\n\n')
+  t.mock.method(LLMClient.prototype, 'stream', async function* (messages: Message[]) {
+    prompts.push(messages.find(message => message.role === 'system')?.content ?? '')
+    yield { content: '第2小节读取到 G4，这是谱面数据。' } as never
   })
-  server.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   process.env.ZHIYIN_DATA_DIR = directory
   process.env.ZHIYIN_STORAGE_MODE = 'local'
   process.env.ZHIYIN_STUDENT_TEST_MODE = 'false'
   process.env.ZHIYIN_SESSION_SECRET = 'isolated-music21-chat-test-secret-at-least-32'
-  process.env.CODER_CODING_API_KEY = 'local-fixture'
-  process.env.CODER_CODING_MODEL_API_KEY = 'local-fixture'
-  process.env.CODER_CODING_BASE_URL = base
-  process.env.CODER_CODING_MODEL_BASE_URL = base
+  process.env.COZE_API_TOKEN = 'local-fixture'
   const owner = 's0000000-0000-0000-0000-000000000001'
   try {
     const analysis = {
@@ -68,7 +56,6 @@ test('verified music21 results unlock grounded chat without course entries; forg
     assert.equal(forged.status, 422)
     assert.equal(prompts.length, 1)
   } finally {
-    await new Promise<void>(resolve => server.close(() => resolve()))
     for (const key of keys) {
       if (before[key] === undefined) delete process.env[key]
       else process.env[key] = before[key]

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test, type TestContext } from 'node:test'
-import { LLMClient } from 'coder-coding-dev-sdk'
+import { LLMClient } from 'coze-coding-dev-sdk'
 import { AUTH_SESSION_COOKIE, signAuthToken } from './auth-session'
 import { createSupabaseServer } from './supabase-server'
 import { saveAnalysisHistory, getAnalysisHistoryResult, saveHistoryGuide } from './analysis-history'
@@ -79,9 +79,6 @@ test('image recognition keeps the original image in the private source route', a
   t.mock.method(LLMClient.prototype, 'invoke', async () => ({
     content: JSON.stringify({ title: '图片谱例', notes: [{ step: 'C', octave: 4, alter: 0 }] }),
   }))
-  const oldKey = process.env.CODER_CODING_API_KEY
-  process.env.CODER_CODING_API_KEY = 'isolated-image-model-fixture'
-  t.after(() => { if (oldKey === undefined) delete process.env.CODER_CODING_API_KEY; else process.env.CODER_CODING_API_KEY = oldKey })
   const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII='
   const { POST } = await import('../app/api/analysis/route')
   const token = await signAuthToken({ kind: 'session', userId: owner, role: 'student', expiresAt: Date.now() + 60000 })

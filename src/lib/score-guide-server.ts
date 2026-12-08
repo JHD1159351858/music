@@ -1,4 +1,4 @@
-import { Config, SearchClient, type SearchItem } from 'coder-coding-dev-sdk'
+import { Config, SearchClient, type WebItem } from 'coze-coding-dev-sdk'
 import type { AnalysisResult } from './score-analysis'
 import { baselineScoreGuide, identity, type GuideEntry, type GuideField, type GuideSource, type ScoreGuide } from './score-guide'
 import { saveHistoryGuide } from './analysis-history'
@@ -66,7 +66,7 @@ const hasIdentity = (text: string, term: string) => ` ${identity(text)} `.includ
 const publishers = ['boosey.com', 'schott-music.com', 'universaledition.com', 'wise-music-classical.com']
 const includesHost = (host: string, root: string) => host === root || host.endsWith(`.${root}`)
 
-function trustedSource(item: SearchItem, composer: string): { source: GuideSource; composerSite: boolean } | null {
+function trustedSource(item: WebItem, composer: string): { source: GuideSource; composerSite: boolean } | null {
   if (!item.url || !item.title?.trim()) return null
   try {
     const url = new URL(item.url)
@@ -86,7 +86,7 @@ function trustedSource(item: SearchItem, composer: string): { source: GuideSourc
 
 const excerpt = (text: string) => text.trim().split(/\s+/).slice(0, 12).join(' ').slice(0, 180)
 
-export function guideFromSearchResults(items: SearchItem[], title: string, composer: string): PublicFields {
+export function guideFromSearchResults(items: WebItem[], title: string, composer: string): PublicFields {
   const titleIdentity = identity(title)
   const composerIdentity = identity(composer)
   if (!titleIdentity || !composerIdentity) return {}
@@ -146,7 +146,7 @@ export async function completeScoreGuide(result: AnalysisResult): Promise<ScoreG
       client.webSearch(`"${identity(title)}" "${identity(composer)}"`.slice(0, 100), 8),
       client.webSearch(`"${identity(composer)}" composer biography`.slice(0, 100), 6),
     ])
-    merge(guideFromSearchResults([...works, ...composers], title, composer))
+    merge(guideFromSearchResults([...works.web_items, ...composers.web_items], title, composer))
   } catch {
     guide.publicStatus = 'unavailable'
   }
