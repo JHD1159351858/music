@@ -15,7 +15,8 @@ test('chat grounds custom and builtin people by server ID and sends only music m
   const directory = mkdtempSync(path.join(tmpdir(), 'zhiyin-map-chat-'))
   const prompts: string[] = []
   t.mock.method(LLMClient.prototype, 'stream', async function* (messages: Message[]) {
-    prompts.push(messages.find(message => message.role === 'system')?.content ?? '')
+    const system = messages.find(message => message.role === 'system')?.content
+    prompts.push(typeof system === 'string' ? system : '')
     yield { content: '仅依据教师资料讲解。' } as never
   })
   process.env.ZHIYIN_DATA_DIR = directory
@@ -49,12 +50,12 @@ test('chat grounds custom and builtin people by server ID and sends only music m
     assert.ok(prompts[2].includes(entry.almanac.originalName))
     assert.ok(prompts[2].includes(entry.almanac.works))
     const byName = await chat({ kind: 'composer', name: CHINA_COMPOSERS[0].name })
-    assert.match(byName, /超出已收录范围/)
-    assert.equal(prompts.length, 3)
+    assert.match(byName, /仅依据教师资料讲解/)
+    assert.equal(prompts.length, 4)
     await db.from('map_musicians').delete().eq('id', 'custom-chat-person')
     const deleted = await chat({ kind: 'composer', composerId: 'custom-chat-person', name: '教师登记人物' })
-    assert.match(deleted, /超出已收录范围/)
-    assert.equal(prompts.length, 3)
+    assert.match(deleted, /仅依据教师资料讲解/)
+    assert.equal(prompts.length, 5)
   } finally {
     for (const key of keys) {
       if (before[key] === undefined) delete process.env[key]

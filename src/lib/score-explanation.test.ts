@@ -83,7 +83,7 @@ test('configured providers use title and composer for verified video matches and
   const probe = {
     webSearch: async (query: string) => {
       searches.push(query)
-      const videoItems: Array<WebItem & { thumbnail: string }> = [
+      const videoItems: Array<WebItem & { thumbnail?: string }> = [
         { id: 'v1', sort_id: 1, title: 'Cloud Etude · Eliza Ford 演奏', url: 'https://www.bilibili.com/video/BV1mq4y1p7wc/', snippet: '', thumbnail: 'https://i0.hdslb.com/fixture.jpg', auth_info_des: '', auth_info_level: 0 },
         { id: 'v2', sort_id: 2, title: 'Cloud Etude · Eliza Ford 乐曲导赏', url: 'https://www.douyin.com/video/7322359918626983194', snippet: '', thumbnail: 'https://unrelated.invalid/fixture.jpg', auth_info_des: '', auth_info_level: 0 },
         { id: 'v3', sort_id: 3, title: 'Cloud Etude · 其他作者演奏', url: 'https://www.bilibili.com/video/BV1Gm4y1s7ym/', snippet: '', auth_info_des: '', auth_info_level: 0 },

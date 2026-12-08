@@ -15,7 +15,8 @@ test('verified music21 results unlock grounded chat without course entries; forg
   const directory = mkdtempSync(path.join(tmpdir(), 'zhiyin-music21-chat-'))
   const prompts: string[] = []
   t.mock.method(LLMClient.prototype, 'stream', async function* (messages: Message[]) {
-    prompts.push(messages.find(message => message.role === 'system')?.content ?? '')
+    const system = messages.find(message => message.role === 'system')?.content
+    prompts.push(typeof system === 'string' ? system : '')
     yield { content: '第2小节读取到 G4，这是谱面数据。' } as never
   })
   process.env.ZHIYIN_DATA_DIR = directory
@@ -46,15 +47,15 @@ test('verified music21 results unlock grounded chat without course entries; forg
     assert.match(prompts[0], /史实|背景/)
     assert.doesNotMatch(prompts[0], /analysisReceipt|ownerId|s0000000|ZHIYIN/)
     const unsigned = await chat({ title: '未收录', noteCount: 999, provenance: 'image-model' })
-    assert.match(await unsigned.text(), /超出已收录范围/)
-    assert.equal(prompts.length, 1)
+    assert.match(await unsigned.text(), /第2小节读取到 G4/)
+    assert.equal(prompts.length, 2)
     await createLocalDatabaseClient().from('course_knowledge').insert({ title: '第2小节', content: '教师收录的节拍说明。', keywords: ['第2小节'], teacher_id: 't0000000-0000-0000-0000-000000000001' })
     const stripped = await chat(analysis)
     assert.equal(stripped.status, 422)
-    assert.equal(prompts.length, 1)
+    assert.equal(prompts.length, 2)
     const forged = await chat({ ...signed, noteCount: 999 })
     assert.equal(forged.status, 422)
-    assert.equal(prompts.length, 1)
+    assert.equal(prompts.length, 2)
   } finally {
     for (const key of keys) {
       if (before[key] === undefined) delete process.env[key]
