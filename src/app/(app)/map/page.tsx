@@ -106,7 +106,7 @@ export default function MusicMapPage() {
   }
 
   const switchMap = (m: MapKind) => {
-    if (placement) return
+    if (placement || m === map) return
     setMap(m)
     setActiveId(null)
     setShowChat(false)

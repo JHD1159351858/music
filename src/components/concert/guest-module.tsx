@@ -120,7 +120,7 @@ function GuestMap() {
   const active = people.find(person => person.id === selectedId) ?? people[0]
   const currentEra = eras.find(item => item.id === era)
   return <div className="space-y-5">
-    <div className="flex flex-wrap gap-2" aria-label="地图区域">{([['china', '中国音乐史'], ['europe', '西方音乐史']] as const).map(([value, label]) => <Button key={value} variant={map === value ? 'default' : 'outline'} aria-pressed={map === value} onClick={() => { setMap(value); setEra(value === 'china' ? 'modern' : 'romantic'); setSelectedId('') }}>{label}</Button>)}</div>
+    <div className="flex flex-wrap gap-2" aria-label="地图区域">{([['china', '中国音乐史'], ['europe', '西方音乐史']] as const).map(([value, label]) => <Button key={value} variant={map === value ? 'default' : 'outline'} aria-pressed={map === value} onClick={() => { if (value === map) return; setMap(value); setEra(value === 'china' ? 'modern' : 'romantic'); setSelectedId('') }}>{label}</Button>)}</div>
     <nav aria-label="音乐史时代" className="flex flex-wrap gap-2 rounded-xl border border-border bg-card">{eras.map(item => <Button key={item.id} variant="ghost" aria-pressed={item.id === era} onClick={() => { setEra(item.id); setSelectedId('') }}>{item.label}</Button>)}</nav>
     {map === 'europe' && <WesternMusicianDirectory key={era} people={catalog} era={era} selectedId={active?.id ?? null}
       onSelect={person => { setEra(person.era); setSelectedId(person.id) }} />}

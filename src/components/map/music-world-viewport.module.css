@@ -1,48 +1,9 @@
 .countryMap {
-  --country-0: color-mix(in oklab, var(--chart-1) 24%, var(--card));
-  --country-1: color-mix(in oklab, var(--chart-3) 42%, var(--card));
-  --country-2: color-mix(in oklab, var(--chart-1) 37%, var(--card));
-  --country-3: color-mix(in oklab, var(--muted-foreground) 19%, var(--card));
-  --country-4: color-mix(in oklab, var(--chart-5) 46%, var(--card));
-  --country-5: color-mix(in oklab, var(--chart-2) 46%, var(--card));
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: var(--radius);
   background: color-mix(in oklab, var(--background) 75%, var(--card));
-}
-.countryShapes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
-.countryShapes path {
-  fill: var(--country-0);
-  stroke: color-mix(in oklab, var(--primary) 47%, var(--card));
-  stroke-width: .85px;
-  stroke-linejoin: round;
-  transition: fill .16s ease;
-}
-.countryShapes path[data-color='1'] { fill: var(--country-1); }
-.countryShapes path[data-color='2'] { fill: var(--country-2); }
-.countryShapes path[data-color='3'] { fill: var(--country-3); }
-.countryShapes path[data-color='4'] { fill: var(--country-4); }
-.countryShapes path[data-color='5'] { fill: var(--country-5); }
-.countryShapes path[data-context='true'] { opacity: .7; }
-.chinaShapes path[data-context='true'] { fill: var(--muted); }
-.chinaShapes .provinceBoundaries {
-  fill: none;
-  stroke: color-mix(in oklab, var(--primary) 63%, var(--card));
-  stroke-width: .75px;
-  pointer-events: none;
-}
-.countryShapes path[role='button'] { cursor: pointer; }
-.countryShapes path[data-populated='true'] {
-  fill: color-mix(in oklab, var(--primary) 21%, var(--card));
-  stroke: color-mix(in oklab, var(--primary) 70%, var(--card));
-}
-.countryShapes path[role='button']:is(:hover, :focus-visible, [data-selected='true']) {
-  fill: color-mix(in oklab, var(--primary) 36%, var(--card));
-  stroke: var(--primary);
-  stroke-width: 1.7px;
-  outline: none;
-  opacity: 1;
 }
 .countryLabel {
   position: absolute;
@@ -58,6 +19,14 @@
 .countryLabel[data-map-country] { pointer-events: auto; cursor: pointer; }
 .countryLabel[data-selected='true'] { color: var(--primary); background: var(--card); }
 .labelLine { pointer-events: none; stroke: color-mix(in oklab, var(--foreground) 47%, transparent); stroke-width: .65px; }
+
+button:is(:hover, :focus-visible) > .portrait {
+  filter: brightness(1.24) drop-shadow(0 0 4px var(--primary));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion='paused'])) .portrait { transition: transform .18s ease-out, filter .18s ease-out; }
+  :global(:root:not([data-motion='paused'])) button:is(:hover, :focus-visible) > .portrait { transform: scale(1.22); }
+}
 
 .province {
   pointer-events: none;

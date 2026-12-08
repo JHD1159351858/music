@@ -2,6 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import type { PortraitMarker } from './world-map-math'
 import { cn } from '@/lib/utils'
 import { placeMapPortraits, type MapPoint, type MapSize } from './map-viewport-math'
+import styles from './music-world-viewport.module.css'
 
 interface Props {
   people: PortraitMarker[]
@@ -31,7 +32,7 @@ export function MapPortraits({ people, fitted, zoom, selectedId, disabled, onSel
           data-portrait-country={group?.id} data-portrait-musician={person.id}
           onClick={() => group && onSelectCountry ? onSelectCountry(group.id, person.id) : onSelect(person.id)} style={{ left: x, top: y }}
           className="group absolute -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          <Avatar className={cn('size-11 border border-primary bg-card shadow-md shadow-background/70', group && 'size-9 border-2', selected && 'ring-2 ring-primary ring-offset-2 ring-offset-background')}>
+          <Avatar className={cn(styles.portrait, 'size-11 border border-primary bg-card shadow-md shadow-background/70', group && 'size-9 border-2', selected && 'ring-2 ring-primary ring-offset-2 ring-offset-background')}>
             {person.avatar && <AvatarImage src={person.avatar} alt="" draggable={false} className="object-cover" />}
             <AvatarFallback className="bg-card font-serif text-sm text-primary">{person.name.slice(0, 1)}</AvatarFallback>
           </Avatar>

@@ -25,6 +25,8 @@ function project(lon: number, lat: number, region: WesternRegion): MapPoint {
   return { x: (lon - west) / (east - west) * 100, y: (north - lat) / (north - south) * 100 }
 }
 
+export { project as projectWesternCoordinates }
+
 function unproject(point: MapPoint, region: WesternRegion) {
   const { west, east, south, north } = bounds[region]
   return { lon: west + point.x / 100 * (east - west), lat: north - point.y / 100 * (north - south) }
