@@ -102,6 +102,10 @@ export async function scanScorePdf(file: File, signal: AbortSignal, onProgress: 
   })
 }
 
+export async function scorePdfPageCount(file: File, signal: AbortSignal): Promise<number> {
+  return readPdf(file, signal, pdf => pdf.numPages)
+}
+
 // Renders every selected page as a standalone JPEG, so the whole PDF (any size) is saved page by page.
 export async function extractScorePageImages(file: File, groups: readonly (readonly number[])[], totalPages: number, signal: AbortSignal, onProgress: Progress): Promise<File[][]> {
   signal.throwIfAborted()

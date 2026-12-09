@@ -57,7 +57,7 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
   echo "[music21] checking isolated parser..."
   # 解析环境（.python-runtime + .python-packages）作为项目文件随仓库携带时直接复用，
   # 构建/部署不再依赖联网下载安装，秒过且不受下方 120s 硬时限影响。
-  if [[ -x .python-runtime/python/bin/python3 ]] && PYTHONPATH=.python-packages .python-runtime/python/bin/python3 -c 'import music21' >/dev/null 2>&1; then
+  if [[ -x .python-runtime/python/bin/python3 ]] && PYTHONPATH=.python-packages .python-runtime/python/bin/python3 -c 'import music21, defusedxml' >/dev/null 2>&1; then
     echo "[music21] OK: 复用项目内已携带的解析环境"
     exit 0
   fi
@@ -83,7 +83,9 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
   }
   # 1) 方案A：自包含 python（运行时无需系统 python）
   echo "[music21] [A] self-contained python-build-standalone ..."
-  if [[ ! -d .python-runtime ]]; then
+  # 目录存在但缺少解释器（历史残留/部分清理）时按“未安装”处理，否则会跳过下载、永远装不上
+  if [[ ! -x .python-runtime/python/bin/python3 ]]; then
+    [[ -d .python-runtime ]] && rm -rf .python-runtime
     DL_OK=""
     for U in "${PBS_URLS[@]}"; do
       guard_m21
@@ -122,13 +124,14 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
   fi
   echo "[music21] using python3: $(command -v python3)"
   guard_m21
+  # 已存在的 venv 可能 site-packages 已空（目录残留），-m venv 不会补装依赖，交给下方 pip 统一安装
   if ! python3 -m venv .venv-music21; then
     echo "[music21] WARN: venv 创建失败，跳过（网站构建继续）" >&2
     exit 0
   fi
   PY=.venv-music21/bin/python
   if install_pip "$PY"; then
-    if V="$(PYTHONPATH=.python-packages "$PY" -c 'import music21; print(music21.__version__)' 2>/dev/null)"; then
+    if V="$(PYTHONPATH=.python-packages "$PY" -c 'import music21, defusedxml; print(music21.__version__)' 2>/dev/null)"; then
       echo "[music21] OK: venv music21 installed: ${V}"
       exit 0
     fi

@@ -29,6 +29,30 @@ if [[ -d .next/dev/cache ]]; then
   fi
 fi
 
+# music21 解析环境自愈：依赖目录可能被清理（site-packages 变空、.python-runtime 残缺），
+# 开发预览启动时 best-effort 补装，失败只告警不阻断（页面上会提示解析环境不可用）。
+(
+  set +e
+  PY=".venv-music21/bin/python3"
+  "$PY" -c 'import music21, defusedxml' >/dev/null 2>&1 && exit 0
+  if [[ ! -x "$PY" ]]; then
+    echo "[music21] 解析环境缺失，尝试创建 venv..."
+    python3 -m venv .venv-music21 >/dev/null 2>&1 || { echo "[music21] WARN: venv 创建失败，跳过自愈" >&2; exit 0; }
+  fi
+  SITE="$(find .venv-music21/lib -maxdepth 2 -type d -name 'site-packages' 2>/dev/null | head -1)"
+  [[ -n "$SITE" ]] || SITE="$(find .venv-music21/Lib -maxdepth 1 -type d -name 'site-packages' 2>/dev/null | head -1)"
+  [[ -n "$SITE" ]] || { echo "[music21] WARN: 找不到 venv site-packages，跳过自愈" >&2; exit 0; }
+  echo "[music21] 解析环境不可用，尝试补装 music21 + defusedxml（best-effort）..."
+  for M in "https://mirrors.cloud.tencent.com/pypi/simple/" "https://mirrors.aliyun.com/pypi/simple/" "https://pypi.tuna.tsinghua.edu.cn/simple"; do
+    timeout 150 python3 -m pip install --disable-pip-version-check --timeout 60 --target "$SITE" --index-url "$M" -r scripts/music21/requirements.txt >/dev/null 2>&1 && break
+  done
+  if "$PY" -c 'import music21, defusedxml' >/dev/null 2>&1; then
+    echo "[music21] OK: 解析环境已恢复"
+  else
+    echo "[music21] WARN: 解析环境补装失败，琴谱分析将提示不可用" >&2
+  fi
+) || echo "[music21] WARN: 自愈流程异常，继续启动" >&2
+
 # 取监听 DEPLOY_RUN_PORT 的 PID 列表（空格分隔，无监听则为空串）
 listening_pids() {
   ss -H -lntp 2>/dev/null \

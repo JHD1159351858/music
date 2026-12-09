@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
@@ -34,16 +34,42 @@ let activeParsers = 0
 
 export interface Music21Interpreter { python: string; pythonPath?: string }
 
+const interpreterCache = new Map<string, Music21Interpreter>()
+
+function usable(interpreter: Music21Interpreter): boolean {
+  try {
+    execFileSync(interpreter.python, ['-c', 'import music21, defusedxml'], {
+      encoding: 'utf8', timeout: 15_000, stdio: 'ignore',
+      env: interpreter.pythonPath ? { ...process.env, PYTHONPATH: interpreter.pythonPath } : process.env,
+    })
+    return true
+  } catch { return false }
+}
+
 export function resolveMusic21Python(projectRoot: string = process.cwd()): Music21Interpreter {
   const explicit = process.env.ZHIYIN_MUSIC21_PYTHON?.trim()
   if (explicit) return { python: explicit }
+  const cached = interpreterCache.get(projectRoot)
+  if (cached) return cached
+  const packages = path.join(projectRoot, '.python-packages')
+  const candidates: Music21Interpreter[] = []
   const venv = path.join(projectRoot, '.venv-music21', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-  if (existsSync(venv)) return { python: venv }
-  const standalone = path.join(projectRoot, '.python-runtime', 'python', 'bin', 'python3')
-  if (process.platform !== 'win32' && existsSync(standalone)) {
-    return { python: standalone, pythonPath: path.join(projectRoot, '.python-packages') }
+  if (existsSync(venv)) {
+    candidates.push({ python: venv })
+    // build.sh 的 venv 兜底方案把依赖 pip --target 装进 .python-packages，venv 自身 site-packages 可能为空。
+    if (existsSync(path.join(packages, 'music21'))) candidates.push({ python: venv, pythonPath: packages })
   }
-  return { python: process.platform === 'win32' ? 'python' : 'python3' }
+  const standalone = path.join(projectRoot, '.python-runtime', 'python', 'bin', 'python3')
+  if (process.platform !== 'win32' && existsSync(standalone)) candidates.push({ python: standalone, pythonPath: packages })
+  candidates.push({ python: process.platform === 'win32' ? 'python' : 'python3' })
+  for (const candidate of candidates) {
+    if (usable(candidate)) { interpreterCache.set(projectRoot, candidate); return candidate }
+  }
+  return candidates[candidates.length - 1]
+}
+
+export function invalidateMusic21Interpreter(projectRoot: string = process.cwd()): void {
+  interpreterCache.delete(projectRoot)
 }
 
 function validFile(name: string, size: number): void {
@@ -106,11 +132,13 @@ export async function analyzeMusicXml(content: Buffer, name: string): Promise<Mu
         let raw: unknown
         try { raw = JSON.parse(stdout.trim()) }
         catch {
+          invalidateMusic21Interpreter()
           reject(new ApiError(error?.killed ? '乐谱分析超时，请缩短谱面后重试' : 'music21 解析环境不可用，请按部署说明配置 Python 依赖', error?.killed ? 504 : 503))
           return
         }
         const failure = z.object({ error: string, code: z.enum(['invalid', 'too-large', 'unavailable']) }).safeParse(raw)
         if (failure.success) {
+          if (failure.data.code === 'unavailable') invalidateMusic21Interpreter()
           reject(new ApiError(failure.data.error, failure.data.code === 'unavailable' ? 503 : failure.data.code === 'too-large' ? 413 : 422))
           return
         }

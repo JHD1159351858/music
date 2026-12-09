@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { analyzeMusicXml, readMusicXmlUpload, resolveMusic21Python } from './music21-analysis'
+import { analyzeMusicXml, invalidateMusic21Interpreter, readMusicXmlUpload, resolveMusic21Python } from './music21-analysis'
 import { getScorePitchClasses } from './score-pitch-classes'
 
 export const simpleMusicXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -95,6 +95,7 @@ test('interpreter resolution prefers explicit env, then bundled standalone Pytho
     const venvDir = path.join(root, '.venv-music21', 'bin')
     mkdirSync(venvDir, { recursive: true })
     writeFileSync(path.join(venvDir, 'python'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    invalidateMusic21Interpreter(root)
     const withVenv = resolveMusic21Python(root)
     assert.equal(withVenv.python, path.join(venvDir, 'python'))
     assert.equal(withVenv.pythonPath, undefined)

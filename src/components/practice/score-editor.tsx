@@ -276,16 +276,50 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
     })
   }
 
+  const importTeacherPdfs = (files: File[]) => {
+    if (!files.length) return
+    void runPdf('正在将 PDF 谱页转为图片', async (signal, progress) => {
+      const { scorePdfPageCount, extractScorePageImages } = await import('./score-pdf')
+      const oversize: string[] = []
+      for (const file of files) {
+        if (signal.aborted) return
+        const total = await scorePdfPageCount(file, signal)
+        if (signal.aborted) return
+        if (total > MAX_SCORE_PAGES) {
+          oversize.push(`${file.name}（${total} 页）`)
+          continue
+        }
+        const selectedPages = Array.from({ length: total }, (_, index) => index + 1)
+        const groupFiles = await extractScorePageImages(file, [selectedPages], total, signal, progress)
+        if (signal.aborted) return
+        const images = groupFiles[0]
+        if (!images.length) continue
+        const piece = makeDraft(images, file.name.replace(/\.pdf$/i, ''))
+        setDrafts(all => [...all, piece])
+        preUploadDraft(piece.id, piece.pages)
+      }
+      if (oversize.length) setPdfError(`${oversize.length} 份 PDF 未加入队列（单份最多 ${MAX_SCORE_PAGES} 页）：${oversize.slice(0, 5).join('、')}${oversize.length > 5 ? ' 等' : ''}`)
+    }, '份')
+  }
+
   const chooseFiles = (files: FileList | null, draftId?: string) => {
     if (!files?.length || pdfBusy || pdfImport.current || saving) return
     let selected = Array.from(files)
     setPdfError('')
-    if (isTeacher && !draftId && selected.length > 1 && (uploadMode === 'separate' || selected.every(isPdf))) {
-      const rejected = selected.filter(file => file.size > MAX_UPLOAD_FILE_SIZE || (!file.type.startsWith('image/') && !isPdf(file)))
+    if (isTeacher && !draftId) {
+      const pdfs = selected.filter(isPdf)
+      if (pdfs.length) {
+        importTeacherPdfs(pdfs)
+        selected = selected.filter(file => !isPdf(file))
+        if (!selected.length) return
+      }
+    }
+    if (isTeacher && !draftId && selected.length > 1 && uploadMode === 'separate') {
+      const rejected = selected.filter(file => file.size > MAX_UPLOAD_FILE_SIZE || !file.type.startsWith('image/'))
       if (rejected.length) {
         const skipped = new Set(rejected)
         selected = selected.filter(file => !skipped.has(file))
-        setPdfError(`${rejected.length} 个文件未加入队列（仅支持 ${UPLOAD_LIMIT_LABEL} 以内的图片或 PDF）：${rejected.slice(0, 5).map(file => file.name).join('、')}${rejected.length > 5 ? ' 等' : ''}`)
+        setPdfError(`${rejected.length} 个图片文件未加入队列（仅支持 ${UPLOAD_LIMIT_LABEL} 以内的图片）：${rejected.slice(0, 5).map(file => file.name).join('、')}${rejected.length > 5 ? ' 等' : ''}`)
         if (!selected.length) return
       }
     }
@@ -434,13 +468,13 @@ const uploadedPages = await uploadScorePages(draft.pages, async (file, pageNumbe
   const content = <>
         {embedded ? <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4"><div><h2 className="text-sm font-semibold">编辑琴谱信息</h2><p className="mt-1 text-xs text-muted-foreground">曲目封面与练习谱面分别维护</p></div><div className="flex shrink-0 items-center gap-1">{headerActions}<Button type="button" size="icon" variant="ghost" aria-label="关闭琴谱编辑面板" disabled={saving} onClick={close}><X className="size-4" /></Button></div></div> : <DialogHeader>
           <DialogTitle>{score ? '编辑琴谱属性与文件' : isTeacher ? '上传琴谱' : '上传个人琴谱'}</DialogTitle>
-          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '选择 PDF 后先确认页码，所选页会逐页转为图片保存。个人琴谱仅本人可见，保存后自动加入「我要练」。'}{isTeacher ? `每首最多 ${MAX_SCORE_PAGES} 张谱图` : `每首最多 ${MAX_SCORE_PAGES} 页`}，单文件不超过 {UPLOAD_LIMIT_LABEL}。</DialogDescription>
+          <DialogDescription>{score ? '可追加、移除或调整谱页顺序。' : isTeacher ? '可一次选择多份 PDF，每个文件逐页转为图片后单独保存为一首曲目，默认未发布。图片可以合为一首，也可以分首上传。' : '选择 PDF 后先确认页码，所选页会逐页转为图片保存。个人琴谱仅本人可见，保存后自动加入「我要练」。'}{isTeacher ? `每首最多 ${MAX_SCORE_PAGES} 张谱图` : `每首最多 ${MAX_SCORE_PAGES} 页`}；PDF 不限大小，图片单张不超过 {UPLOAD_LIMIT_LABEL}。</DialogDescription>
         </DialogHeader>}
         <div className={embedded ? 'min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4' : 'space-y-4'}>
         {!score && <div className="space-y-2"><Label htmlFor="score-upload-mode">上传方式</Label><Select value={uploadMode} disabled={saving || pdfBusy} onValueChange={setUploadMode}><SelectTrigger id="score-upload-mode" className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="grouped">一份多页琴谱（多张图片属于同一首曲目）</SelectItem><SelectItem value="separate">批量独立琴谱（每个文件为一首曲目）</SelectItem></SelectContent></Select></div>}
         {(!embedded || !score) && <label className={`flex cursor-pointer items-center justify-center gap-3 rounded-lg border border-dashed border-primary/40 bg-primary/5 p-5 text-sm text-primary ${saving || pdfBusy ? 'pointer-events-none opacity-50' : ''}`}>
           <Upload className="h-5 w-5" />
-          {score ? '追加谱页（可多选）' : !isTeacher ? '选择琴谱图片（可多选）或单个 PDF' : uploadMode === 'grouped' ? '选择多份 PDF，或一首曲目的全部图片' : '选择多份独立琴谱文件（可多选 PDF 和图片）'}
+          {score ? '追加谱页（可多选）' : !isTeacher ? '选择琴谱图片（可多选）或单个 PDF' : uploadMode === 'grouped' ? '选择一首曲目的全部图片，或一份 PDF（整份转图）' : '选择多份独立琴谱文件（可多选 PDF 和图片）'}
           <input type="file" aria-label={score ? '追加琴谱页面' : '选择琴谱文件'} accept={isTeacher || !score ? scoreFileTypes : 'image/*'} multiple disabled={saving || pdfBusy} className="hidden" onChange={(event) => { chooseFiles(event.target.files, score?.id); event.target.value = '' }} />
         </label>}
         {pdfProgress && <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground"><p role="status">{pdfProgress}</p><Button type="button" variant="ghost" size="sm" onClick={cancelPdfWork}>取消处理</Button></div>}
