@@ -40,16 +40,12 @@ echo "Next.js build finished in $(( SECONDS - BUILD_START ))s"
 # 放在 next build 之后安装：构建期若项目根存在 .venv-music21，Turbopack 会追踪
 # src/lib/music21-analysis.ts 引用的 .venv-music21/bin/python symlink（指向 venv 外系统 python，
 # 超出沙箱 root）而 panic。next build 完成后再装，规避该问题；tsup 不扫描 .venv 内容，不受影响。
-# 安装目标统一为 .python-packages（配合 PYTHONPATH 使用），解释器按系统 python3 → 自包含 python → venv 顺序。
-# 历史坑：invoking `python3 -m venv` 在缺 ensurepip 的镜像上必然失败（曾把 venv 当作兜底主路径），
-# 且 pip --target 不带 --upgrade 时会跳过已存在的残缺包目录导致依赖永远修不好——两者都已修正。
-PBS_VERSION=20240415
-PBS_FILE="cpython-3.12.3%2B${PBS_VERSION}-x86_64-unknown-linux-gnu-install_only.tar.gz"
-PBS_URLS=(
-  "https://gh-proxy.com/https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_VERSION}/${PBS_FILE}"
-  "https://ghproxy.net/https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_VERSION}/${PBS_FILE}"
-  "https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_VERSION}/${PBS_FILE}"
-)
+# 安装目标统一为 .python-packages（配合 PYTHONPATH 使用），解释器只认镜像自带的系统 python3。
+# 生产运行容器实测没有 python3（启动日志 `[music21] WARN: 无系统 python3`），构建期下载的
+# 解释器与依赖也不会进入运行容器——所以这里不再下载 python-build-standalone，没有 python3 就直接跳过，
+# 由 `/api/analysis` 的内置 JS 解析器保证琴谱分析可用（音乐史与图片识别不依赖 Python）。
+# 历史坑：`python3 -m venv` 在缺 ensurepip 的镜像上必然失败；pip --target 不带 --upgrade 会跳过残缺目录；
+# python-build-standalone 的 install_only 包不自带 pip——都不要再走回去。
 PIP_MIRRORS=("https://mirrors.cloud.tencent.com/pypi/simple/" "https://mirrors.aliyun.com/pypi/simple/" "https://pypi.tuna.tsinghua.edu.cn/simple")
 M21_START=$(date +%s)
 echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
@@ -105,59 +101,29 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
     fi
     [[ -n "$PIP_OK" ]]
   }
+  # 镜像没有 python3 时直接跳过：生产运行容器同样没有 python3，装了也带不过去，
+  # 反而每此部署白等 3~4 分钟下载解释器。此时 `/api/analysis` 走内置 JS 解析器。
+  if ! command -v python3 >/dev/null 2>&1; then
+    echo "[music21] SKIP: 镜像无系统 python3，跳过安装（琴谱分析改用内置 JS 解析器）"
+    exit 0
+  fi
   # 方案 1（首选）：系统 python3 + pip --target .python-packages，不需要 venv、不需要下载解释器
-  # 只要求有 python3，pip 缺失由 ensure_pip 用 ensurepip 补齐（实测 21s 装完 56 个包）
-  if command -v python3 >/dev/null 2>&1; then
-    echo "[music21] [1] system python3 + .python-packages"
-    if install_pip "$(command -v python3)" && probe_pkgs python3; then
-      echo "[music21] OK: 系统 python3 解析环境就绪"
-      exit 0
-    fi
-    echo "[music21] WARN: [1] 系统 python3 方案失败，继续尝试自包含解释器" >&2
-  else
-    echo "[music21] WARN: [1] 系统 python3 或 pip 不可用，尝试自包含解释器" >&2
+  # 只要求有 python3，pip 缺失由 ensure_pip 用 ensurepip 补齐（实测 17.6s 装完 56 个包）
+  echo "[music21] [1] system python3 + .python-packages"
+  if install_pip "$(command -v python3)" && probe_pkgs python3; then
+    echo "[music21] OK: 系统 python3 解析环境就绪"
+    exit 0
   fi
-  # 方案 2：自包含 python（镜像无系统 python 时）
-  echo "[music21] [2] self-contained python-build-standalone ..."
-  # 目录存在但缺少解释器（历史残留/部分清理）时按“未安装”处理，否则会跳过下载、永远装不上
-  if [[ ! -x .python-runtime/python/bin/python3 ]]; then
-    [[ -d .python-runtime ]] && rm -rf .python-runtime
-    DL_OK=""
-    for U in "${PBS_URLS[@]}"; do
-      guard_m21
-      echo "[music21] downloading standalone python (${U}) ..."
-      if timeout 230 curl -fsSL --retry 1 -m 220 -o /tmp/pbs.tar.gz "$U"; then DL_OK=1; break; fi
-      echo "[music21] WARN: 下载失败 ${U}，尝试下一源" >&2
-    done
-    if [[ -n "$DL_OK" ]]; then
-      mkdir -p .python-runtime
-      if ! tar -xzf /tmp/pbs.tar.gz -C .python-runtime; then
-        echo "[music21] WARN: [2] 解压失败，跳过" >&2
-        rm -rf .python-runtime
-      fi
-      rm -f /tmp/pbs.tar.gz
-    else
-      echo "[music21] WARN: [2] 所有 standalone 下载源均失败，跳过" >&2
-    fi
-  fi
-  if [[ -x .python-runtime/python/bin/python3 ]]; then
-    SPR=.python-runtime/python/bin/python3
-    echo "[music21] [2] standalone python: $($SPR --version 2>&1)"
-    if install_pip "$SPR" && probe_pkgs "$SPR"; then
-      echo "[music21] OK: 自包含 python 解析环境就绪"
-      exit 0
-    fi
-    echo "[music21] WARN: [2] 自包含方案装 music21 失败" >&2
-  fi
-  # 方案 3：系统 python3 + venv（仅当镜像带 ensurepip；否则 -m venv 直接失败，属预期）
-  echo "[music21] [3] system python3 + venv ..."
-  if command -v python3 >/dev/null 2>&1 && python3 -m venv .venv-music21 >/dev/null 2>&1; then
+  echo "[music21] WARN: [1] 系统 python3 方案失败，尝试 venv" >&2
+  # 方案 2：系统 python3 + venv（仅当镜像带 ensurepip；否则 -m venv 直接失败，属预期）
+  echo "[music21] [2] system python3 + venv ..."
+  if python3 -m venv .venv-music21 >/dev/null 2>&1; then
     if install_pip .venv-music21/bin/python && probe_pkgs .venv-music21/bin/python; then
       echo "[music21] OK: venv 解析环境就绪"
       exit 0
     fi
   fi
-  echo "[music21] WARN: music21 解析环境不可用（三种方案均失败），网站构建继续" >&2
+  echo "[music21] WARN: music21 解析环境不可用，琴谱分析将使用内置 JS 解析器（网站构建继续）" >&2
 ) || {
   echo "[music21] WARN: 安装过程发生意外异常，已兜底跳过（网站构建继续）" >&2
 }

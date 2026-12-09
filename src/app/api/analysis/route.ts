@@ -5,6 +5,7 @@ import { actor, apiRoute, ApiError, readJson } from '@/lib/teaching-server'
 import { normalizeImageAnalysis, parseNotation, type AnalysisResult } from '@/lib/score-analysis'
 import { retrieveKnowledge, type CourseKnowledge } from '@/lib/course-knowledge'
 import { analyzeMusicXml, readMusicXmlUpload } from '@/lib/music21-analysis'
+import { readCompressedScore } from '@/lib/mxl'
 import { createScoreAnalysisReceipt } from '@/lib/score-analysis-receipt'
 import { saveAnalysisHistory } from '@/lib/analysis-history'
 import { baselineScoreGuide, type GuideField, type GuideSource } from '@/lib/score-guide'
@@ -26,15 +27,21 @@ export async function POST(request: Request) {
     let source: StoredScoreSource
     if (!input) {
       const file = await readMusicXmlUpload(request)
+      const compressed = /\.mxl$/i.test(file.name)
       try {
         result = await analyzeMusicXml(file.content, file.name)
       } catch (cause: unknown) {
         // 解析环境（Python/music21）不可用属于部署侧故障，不应把整个分析页面打死：
-        // 非压缩 MusicXML 用纯 JS 解析给出音高、音域、音符数等基础指标，并显式告知深度指标缺失。
-        if (!(cause instanceof ApiError) || cause.status !== 503 || /\.mxl$/i.test(file.name)) throw cause
-        try { result = parseNotation(file.content.toString('utf8')) }
-        catch { throw cause }
-        result.warnings.push('深度解析环境暂不可用，本次按基础 MusicXML 解析返回：音高、音域与音符数可参考，和声色彩与多声部指标缺失。')
+        // 用纯 JS 解析给出音高、音域、音符数等基础指标，并显式告知深度指标缺失。
+        // 注意：Next 打包后 ApiError 可能在不同 chunk 各有一份实例，instanceof 会失效，必须按 status 判断。
+        const status = cause && typeof cause === 'object' && 'status' in cause ? Number((cause as { status: unknown }).status) : Number.NaN
+        if (status !== 503) throw cause
+        try {
+          result = parseNotation(compressed ? readCompressedScore(file.content) : file.content.toString('utf8'))
+        } catch {
+          throw new ApiError(compressed ? '该压缩谱面无法用基础解析器读取，请导出为 .musicxml 后重新上传' : '该谱面包含基础解析器暂不支持的结构，请导出为 score-partwise MusicXML 后重新上传', 422)
+        }
+        result.warnings.push('本次为基础解析：音高、音域与音符数准确；和声色彩与多声部指标不在基础解析范围。')
       }
       result.fileName = file.name.replace(/[\\/\u0000-\u001f\u007f]/g, '_').slice(0, 255)
       source = { format: /\.mxl$/i.test(file.name) ? 'mxl' : 'musicxml', name: result.fileName, encoding: 'base64', content: file.content.toString('base64') }
