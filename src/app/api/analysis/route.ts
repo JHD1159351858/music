@@ -26,7 +26,16 @@ export async function POST(request: Request) {
     let source: StoredScoreSource
     if (!input) {
       const file = await readMusicXmlUpload(request)
-      result = await analyzeMusicXml(file.content, file.name)
+      try {
+        result = await analyzeMusicXml(file.content, file.name)
+      } catch (cause: unknown) {
+        // 解析环境（Python/music21）不可用属于部署侧故障，不应把整个分析页面打死：
+        // 非压缩 MusicXML 用纯 JS 解析给出音高、音域、音符数等基础指标，并显式告知深度指标缺失。
+        if (!(cause instanceof ApiError) || cause.status !== 503 || /\.mxl$/i.test(file.name)) throw cause
+        try { result = parseNotation(file.content.toString('utf8')) }
+        catch { throw cause }
+        result.warnings.push('深度解析环境暂不可用，本次按基础 MusicXML 解析返回：音高、音域与音符数可参考，和声色彩与多声部指标缺失。')
+      }
       result.fileName = file.name.replace(/[\\/\u0000-\u001f\u007f]/g, '_').slice(0, 255)
       source = { format: /\.mxl$/i.test(file.name) ? 'mxl' : 'musicxml', name: result.fileName, encoding: 'base64', content: file.content.toString('base64') }
     } else if (input.mode === 'text') {

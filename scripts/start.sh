@@ -38,4 +38,33 @@ echo "Project Env:${CODER_PROJECT_ENV}"
 echo "========================================"
 echo "Starting HTTP service..."
 
+# music21 解析环境自愈（best-effort）：构建期若因网络/镜像差异没装成，启动时再补一次。
+# 探活链与运行时 resolveMusic21Python 一致；命中只花一次 python 启动（~1s），失败仅告警、绝不阻断服务。
+m21_probe() { "$1" -c 'import music21, defusedxml; from music21 import converter' >/dev/null 2>&1; }
+m21_probe_pkgs() { PYTHONPATH="${CODER_PROJECTS_PATH}/.python-packages" "$1" -c 'import music21, defusedxml; from music21 import converter' >/dev/null 2>&1; }
+M21_OK=0
+if [[ -x .venv-music21/bin/python ]] && m21_probe .venv-music21/bin/python; then M21_OK=1; fi
+if [[ "${M21_OK}" -eq 0 ]] && command -v python3 >/dev/null 2>&1 && m21_probe_pkgs python3; then M21_OK=1; fi
+if [[ "${M21_OK}" -eq 0 ]] && [[ -x .python-runtime/python/bin/python3 ]] && m21_probe_pkgs .python-runtime/python/bin/python3; then M21_OK=1; fi
+if [[ "${M21_OK}" -eq 0 ]]; then
+    echo "[music21] 解析环境不可用，启动前 best-effort 自愈 ..." >&2
+    (
+        set +e
+        if command -v python3 >/dev/null 2>&1; then
+            python3 -m pip --version >/dev/null 2>&1 || python3 -m ensurepip --upgrade >/dev/null 2>&1
+            for M in https://mirrors.cloud.tencent.com/pypi/simple/ https://mirrors.aliyun.com/pypi/simple/ https://pypi.tuna.tsinghua.edu.cn/simple; do
+                timeout 90 python3 -m pip install --disable-pip-version-check --timeout 60 --upgrade \
+                    --target .python-packages --index-url "$M" -r scripts/music21/requirements.txt && break
+            done
+            if m21_probe_pkgs python3; then
+                echo "[music21] OK: 启动期自愈成功（系统 python3 + .python-packages）"
+            else
+                echo "[music21] WARN: 启动期自愈未成功，乐谱分析将降级（服务照常启动）" >&2
+            fi
+        else
+            echo "[music21] WARN: 无系统 python3，跳过启动期自愈" >&2
+        fi
+    ) || true
+fi
+
 PORT="${DEPLOY_RUN_PORT}" CODER_PROJECT_ENV=PROD NODE_OPTIONS="--max-old-space-size=${MAX_HEAP_MB}" exec node dist/server.js

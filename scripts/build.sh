@@ -76,9 +76,22 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
   # 整块 300s 硬时限：装 56 个包约 20~60s，剩余预算留给下载失败重试，但绝不能拖垮构建预算
   M21_DEADLINE=$(( SECONDS + 300 ))
   guard_m21() { (( SECONDS < M21_DEADLINE )) || { echo "[music21] WARN: 整体超过 300s 硬时限，放弃（网站构建继续）" >&2; exit 0; }; }
+  # 自包含解释器（python-build-standalone install_only）**不带 pip**，但内置 ensurepip 的 whl；
+  # 系统精简 python 也可能剥掉 pip。缺 pip 直接 `-m pip install` 必然失败（曾导致生产侧永远装不上），
+  # 所以先用 ensurepip 自举，再退回 --user（系统 site-packages 不可写时）。
+  ensure_pip() { # $1=python 可执行文件
+    local PY=$1
+    "$PY" -m pip --version >/dev/null 2>&1 && return 0
+    echo "[music21] ${PY} 缺 pip，用 ensurepip 自举 ..."
+    "$PY" -m ensurepip --upgrade >/dev/null 2>&1 \
+      || "$PY" -m ensurepip --user --upgrade >/dev/null 2>&1 \
+      || timeout 120 "$PY" -m ensurepip --default-pip >/dev/null 2>&1
+    "$PY" -m pip --version >/dev/null 2>&1
+  }
   # --upgrade 必须保留：残缺的包目录（上次安装被打断）否则会被 pip 判为“已安装”而永远修不好
   install_pip() { # $1=python 可执行文件
     local PY=$1 M PIP_OK=""
+    ensure_pip "$PY" || { echo "[music21] WARN: ${PY} 无法获得 pip，跳过该方案" >&2; return 1; }
     for M in "${PIP_MIRRORS[@]}"; do
       guard_m21
       echo "[music21] pip install (${PY} via ${M}) ..."
@@ -93,7 +106,8 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
     [[ -n "$PIP_OK" ]]
   }
   # 方案 1（首选）：系统 python3 + pip --target .python-packages，不需要 venv、不需要下载解释器
-  if command -v python3 >/dev/null 2>&1 && python3 -m pip --version >/dev/null 2>&1; then
+  # 只要求有 python3，pip 缺失由 ensure_pip 用 ensurepip 补齐（实测 21s 装完 56 个包）
+  if command -v python3 >/dev/null 2>&1; then
     echo "[music21] [1] system python3 + .python-packages"
     if install_pip "$(command -v python3)" && probe_pkgs python3; then
       echo "[music21] OK: 系统 python3 解析环境就绪"
@@ -112,7 +126,7 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
     for U in "${PBS_URLS[@]}"; do
       guard_m21
       echo "[music21] downloading standalone python (${U}) ..."
-      if timeout 240 curl -fsSL --retry 2 -m 240 -o /tmp/pbs.tar.gz "$U"; then DL_OK=1; break; fi
+      if timeout 230 curl -fsSL --retry 1 -m 220 -o /tmp/pbs.tar.gz "$U"; then DL_OK=1; break; fi
       echo "[music21] WARN: 下载失败 ${U}，尝试下一源" >&2
     done
     if [[ -n "$DL_OK" ]]; then
