@@ -111,4 +111,6 @@ Desktop.ini
 
 # Isolated music21 runtime and Python bytecode.
 .venv-music21/
+.python-packages/
+.python-runtime/
 __pycache__/

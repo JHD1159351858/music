@@ -29,25 +29,26 @@ if [[ -d .next/dev/cache ]]; then
   fi
 fi
 
-# music21 解析环境自愈：依赖目录可能被清理（site-packages 变空、.python-runtime 残缺），
-# 开发预览启动时 best-effort 补装，失败只告警不阻断（页面上会提示解析环境不可用）。
+# music21 解析环境自愈：依赖目录可能被清理（venv site-packages 变空、.python-packages 残缺），
+# 开发预览启动时 best-effort 补装到 .python-packages（配合 PYTHONPATH，配置稳定不随 venv 变动），
+# 失败只告警不阻断（页面上会提示解析环境不可用）。
 (
   set +e
-  PY=".venv-music21/bin/python3"
-  "$PY" -c 'import music21, defusedxml' >/dev/null 2>&1 && exit 0
-  if [[ ! -x "$PY" ]]; then
-    echo "[music21] 解析环境缺失，尝试创建 venv..."
-    python3 -m venv .venv-music21 >/dev/null 2>&1 || { echo "[music21] WARN: venv 创建失败，跳过自愈" >&2; exit 0; }
-  fi
-  SITE="$(find .venv-music21/lib -maxdepth 2 -type d -name 'site-packages' 2>/dev/null | head -1)"
-  [[ -n "$SITE" ]] || SITE="$(find .venv-music21/Lib -maxdepth 1 -type d -name 'site-packages' 2>/dev/null | head -1)"
-  [[ -n "$SITE" ]] || { echo "[music21] WARN: 找不到 venv site-packages，跳过自愈" >&2; exit 0; }
+  probe() { "$1" -c 'import music21, defusedxml; from music21 import converter' >/dev/null 2>&1; }
+  probe_pkgs() { PYTHONPATH=.python-packages "$1" -c 'import music21, defusedxml; from music21 import converter' >/dev/null 2>&1; }
+  if [[ -x .venv-music21/bin/python ]] && probe .venv-music21/bin/python; then exit 0; fi
+  if command -v python3 >/dev/null 2>&1 && probe_pkgs "$(command -v python3)"; then exit 0; fi
+  if [[ -x .python-runtime/python/bin/python3 ]] && probe_pkgs .python-runtime/python/bin/python3; then exit 0; fi
   echo "[music21] 解析环境不可用，尝试补装 music21 + defusedxml（best-effort）..."
+  if ! command -v python3 >/dev/null 2>&1 || ! python3 -m pip --version >/dev/null 2>&1; then
+    echo "[music21] WARN: 系统 python3/pip 不可用，跳过自愈" >&2
+    exit 0
+  fi
   for M in "https://mirrors.cloud.tencent.com/pypi/simple/" "https://mirrors.aliyun.com/pypi/simple/" "https://pypi.tuna.tsinghua.edu.cn/simple"; do
-    timeout 150 python3 -m pip install --disable-pip-version-check --timeout 60 --target "$SITE" --index-url "$M" -r scripts/music21/requirements.txt >/dev/null 2>&1 && break
+    timeout 180 python3 -m pip install --disable-pip-version-check --timeout 60 --upgrade --target .python-packages --index-url "$M" -r scripts/music21/requirements.txt >/dev/null 2>&1 && break
   done
-  if "$PY" -c 'import music21, defusedxml' >/dev/null 2>&1; then
-    echo "[music21] OK: 解析环境已恢复"
+  if probe_pkgs python3; then
+    echo "[music21] OK: 解析环境已恢复（系统 python3 + .python-packages）"
   else
     echo "[music21] WARN: 解析环境补装失败，琴谱分析将提示不可用" >&2
   fi

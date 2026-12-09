@@ -40,8 +40,9 @@ echo "Next.js build finished in $(( SECONDS - BUILD_START ))s"
 # 放在 next build 之后安装：构建期若项目根存在 .venv-music21，Turbopack 会追踪
 # src/lib/music21-analysis.ts 引用的 .venv-music21/bin/python symlink（指向 venv 外系统 python，
 # 超出沙箱 root）而 panic。next build 完成后再装，规避该问题；tsup 不扫描 .venv 内容，不受影响。
-# 运行时镜像通常无系统 python：优先下载 python-build-standalone 自包含解释器到 .python-runtime/
-# （pip --target 装到 .python-packages/），失败时回退到系统 python3 的 venv 方案。
+# 安装目标统一为 .python-packages（配合 PYTHONPATH 使用），解释器按系统 python3 → 自包含 python → venv 顺序。
+# 历史坑：invoking `python3 -m venv` 在缺 ensurepip 的镜像上必然失败（曾把 venv 当作兜底主路径），
+# 且 pip --target 不带 --upgrade 时会跳过已存在的残缺包目录导致依赖永远修不好——两者都已修正。
 PBS_VERSION=20240415
 PBS_FILE="cpython-3.12.3%2B${PBS_VERSION}-x86_64-unknown-linux-gnu-install_only.tar.gz"
 PBS_URLS=(
@@ -49,40 +50,61 @@ PBS_URLS=(
   "https://ghproxy.net/https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_VERSION}/${PBS_FILE}"
   "https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_VERSION}/${PBS_FILE}"
 )
-PIP_MIRRORS=("https://mirrors.aliyun.com/pypi/simple/" "https://pypi.tuna.tsinghua.edu.cn/simple" "https://mirrors.ivolces.com/pypi/simple/")
+PIP_MIRRORS=("https://mirrors.cloud.tencent.com/pypi/simple/" "https://mirrors.aliyun.com/pypi/simple/" "https://pypi.tuna.tsinghua.edu.cn/simple")
 M21_START=$(date +%s)
 echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
 (
   set +e
-  echo "[music21] checking isolated parser..."
-  # 解析环境（.python-runtime + .python-packages）作为项目文件随仓库携带时直接复用，
-  # 构建/部署不再依赖联网下载安装，秒过且不受下方 120s 硬时限影响。
-  if [[ -x .python-runtime/python/bin/python3 ]] && PYTHONPATH=.python-packages .python-runtime/python/bin/python3 -c 'import music21, defusedxml' >/dev/null 2>&1; then
-    echo "[music21] OK: 复用项目内已携带的解析环境"
+  REQUIRE=scripts/music21/requirements.txt
+  probe() { "$1" -c 'import music21, defusedxml; from music21 import converter' >/dev/null 2>&1; }
+  probe_pkgs() { PYTHONPATH=.python-packages "$1" -c 'import music21, defusedxml; from music21 import converter' >/dev/null 2>&1; }
+  echo "[music21] checking existing parser..."
+  # 复用顺序与运行时 resolveMusic21Python 一致：venv 自带依赖 → 系统 python3 + .python-packages → 自包含 python + .python-packages
+  if [[ -x .venv-music21/bin/python ]] && probe .venv-music21/bin/python; then
+    echo "[music21] OK: 复用 .venv-music21"
     exit 0
   fi
-  echo "[music21] 项目内未携带可用解析环境，回退到在线安装（best-effort）..."
-  REQUIRE=scripts/music21/requirements.txt
-  # 整块 120s 硬时限：这是最佳努力增强，绝不能拖垮 20 分钟构建预算
-  M21_DEADLINE=$(( SECONDS + 120 ))
-  guard_m21() { (( SECONDS < M21_DEADLINE )) || { echo "[music21] WARN: 整体超过 120s 硬时限，放弃（网站构建继续）" >&2; exit 0; }; }
+  if command -v python3 >/dev/null 2>&1 && probe_pkgs "$(command -v python3)"; then
+    echo "[music21] OK: 复用系统 python3 + .python-packages"
+    exit 0
+  fi
+  if [[ -x .python-runtime/python/bin/python3 ]] && probe_pkgs .python-runtime/python/bin/python3; then
+    echo "[music21] OK: 复用自包含 python + .python-packages"
+    exit 0
+  fi
+  echo "[music21] 未找到可用解析环境，开始 best-effort 安装..."
+  # 整块 300s 硬时限：装 56 个包约 20~60s，剩余预算留给下载失败重试，但绝不能拖垮构建预算
+  M21_DEADLINE=$(( SECONDS + 300 ))
+  guard_m21() { (( SECONDS < M21_DEADLINE )) || { echo "[music21] WARN: 整体超过 300s 硬时限，放弃（网站构建继续）" >&2; exit 0; }; }
+  # --upgrade 必须保留：残缺的包目录（上次安装被打断）否则会被 pip 判为“已安装”而永远修不好
   install_pip() { # $1=python 可执行文件
     local PY=$1 M PIP_OK=""
     for M in "${PIP_MIRRORS[@]}"; do
       guard_m21
       echo "[music21] pip install (${PY} via ${M}) ..."
-      if timeout 180 "$PY" -m pip install --disable-pip-version-check --timeout 60 --target .python-packages --index-url "$M" -r "$REQUIRE"; then PIP_OK=1; break; fi
+      if timeout 180 "$PY" -m pip install --disable-pip-version-check --timeout 60 --upgrade --target .python-packages --index-url "$M" -r "$REQUIRE"; then PIP_OK=1; break; fi
       echo "[music21] WARN: 源 ${M} 失败，尝试下一源" >&2
     done
     if [[ -z "$PIP_OK" ]]; then
       guard_m21
       echo "[music21] pip install (${PY} via default index) ..."
-      timeout 180 "$PY" -m pip install --disable-pip-version-check --timeout 60 --target .python-packages -r "$REQUIRE" && PIP_OK=1
+      timeout 180 "$PY" -m pip install --disable-pip-version-check --timeout 60 --upgrade --target .python-packages -r "$REQUIRE" && PIP_OK=1
     fi
     [[ -n "$PIP_OK" ]]
   }
-  # 1) 方案A：自包含 python（运行时无需系统 python）
-  echo "[music21] [A] self-contained python-build-standalone ..."
+  # 方案 1（首选）：系统 python3 + pip --target .python-packages，不需要 venv、不需要下载解释器
+  if command -v python3 >/dev/null 2>&1 && python3 -m pip --version >/dev/null 2>&1; then
+    echo "[music21] [1] system python3 + .python-packages"
+    if install_pip "$(command -v python3)" && probe_pkgs python3; then
+      echo "[music21] OK: 系统 python3 解析环境就绪"
+      exit 0
+    fi
+    echo "[music21] WARN: [1] 系统 python3 方案失败，继续尝试自包含解释器" >&2
+  else
+    echo "[music21] WARN: [1] 系统 python3 或 pip 不可用，尝试自包含解释器" >&2
+  fi
+  # 方案 2：自包含 python（镜像无系统 python 时）
+  echo "[music21] [2] self-contained python-build-standalone ..."
   # 目录存在但缺少解释器（历史残留/部分清理）时按“未安装”处理，否则会跳过下载、永远装不上
   if [[ ! -x .python-runtime/python/bin/python3 ]]; then
     [[ -d .python-runtime ]] && rm -rf .python-runtime
@@ -96,47 +118,32 @@ echo "[music21] M21_START $(date -d "@${M21_START}" '+%F %T')"
     if [[ -n "$DL_OK" ]]; then
       mkdir -p .python-runtime
       if ! tar -xzf /tmp/pbs.tar.gz -C .python-runtime; then
-        echo "[music21] WARN: [A] 解压失败，回退 venv 方案" >&2
+        echo "[music21] WARN: [2] 解压失败，跳过" >&2
         rm -rf .python-runtime
-        exit 0
       fi
       rm -f /tmp/pbs.tar.gz
     else
-      echo "[music21] WARN: [A] 所有 standalone 下载源均失败，回退 venv 方案" >&2
-      exit 0
+      echo "[music21] WARN: [2] 所有 standalone 下载源均失败，跳过" >&2
     fi
   fi
-  if [[ -d .python-runtime/python/bin ]]; then
+  if [[ -x .python-runtime/python/bin/python3 ]]; then
     SPR=.python-runtime/python/bin/python3
-    echo "[music21] [A] standalone python: $($SPR --version 2>&1)"
-    install_pip "$SPR"
-    if SPRV="$(PYTHONPATH=.python-packages "$SPR" -c 'import music21; print(music21.__version__)' 2>/dev/null)"; then
-      echo "[music21] OK: standalone music21 installed: ${SPRV}"
+    echo "[music21] [2] standalone python: $($SPR --version 2>&1)"
+    if install_pip "$SPR" && probe_pkgs "$SPR"; then
+      echo "[music21] OK: 自包含 python 解析环境就绪"
       exit 0
     fi
-    echo "[music21] WARN: [A] 自包含方案装 music21 失败，回退 venv 方案" >&2
+    echo "[music21] WARN: [2] 自包含方案装 music21 失败" >&2
   fi
-  # 2) 方案B：系统 python3 + venv（运行时需有该解释器）
-  echo "[music21] [B] system python3 + venv ..."
-  if ! command -v python3 >/dev/null 2>&1; then
-    echo "[music21] WARN: python3 不可用，跳过（网站构建继续）" >&2
-    exit 0
-  fi
-  echo "[music21] using python3: $(command -v python3)"
-  guard_m21
-  # 已存在的 venv 可能 site-packages 已空（目录残留），-m venv 不会补装依赖，交给下方 pip 统一安装
-  if ! python3 -m venv .venv-music21; then
-    echo "[music21] WARN: venv 创建失败，跳过（网站构建继续）" >&2
-    exit 0
-  fi
-  PY=.venv-music21/bin/python
-  if install_pip "$PY"; then
-    if V="$(PYTHONPATH=.python-packages "$PY" -c 'import music21, defusedxml; print(music21.__version__)' 2>/dev/null)"; then
-      echo "[music21] OK: venv music21 installed: ${V}"
+  # 方案 3：系统 python3 + venv（仅当镜像带 ensurepip；否则 -m venv 直接失败，属预期）
+  echo "[music21] [3] system python3 + venv ..."
+  if command -v python3 >/dev/null 2>&1 && python3 -m venv .venv-music21 >/dev/null 2>&1; then
+    if install_pip .venv-music21/bin/python && probe_pkgs .venv-music21/bin/python; then
+      echo "[music21] OK: venv 解析环境就绪"
       exit 0
     fi
   fi
-  echo "[music21] WARN: music21 解析环境不可用（自包含与 venv 均失败），网站构建继续" >&2
+  echo "[music21] WARN: music21 解析环境不可用（三种方案均失败），网站构建继续" >&2
 ) || {
   echo "[music21] WARN: 安装过程发生意外异常，已兜底跳过（网站构建继续）" >&2
 }

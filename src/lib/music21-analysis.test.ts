@@ -81,6 +81,7 @@ test('interpreter resolution prefers explicit env, then bundled standalone Pytho
     const standaloneDir = path.join(root, '.python-runtime', 'python', 'bin')
     mkdirSync(standaloneDir, { recursive: true })
     writeFileSync(path.join(standaloneDir, 'python3'), '#!/bin/sh\nexit 0\n', { mode: 0o755 })
+    mkdirSync(path.join(root, '.python-packages', 'music21'), { recursive: true })
     const previous = process.env.ZHIYIN_MUSIC21_PYTHON
     process.env.ZHIYIN_MUSIC21_PYTHON = '/custom/python'
     try {
@@ -103,6 +104,11 @@ test('interpreter resolution prefers explicit env, then bundled standalone Pytho
     const fallback = resolveMusic21Python(empty)
     assert.equal(fallback.python, process.platform === 'win32' ? 'python' : 'python3')
     assert.equal(fallback.pythonPath, undefined)
+    // 系统 python3 + 仓库内 .python-packages 是部署环境的主路径，必须作为可达候选。
+    mkdirSync(path.join(empty, '.python-packages', 'music21'), { recursive: true })
+    const withSystemPackages = resolveMusic21Python(empty)
+    assert.equal(withSystemPackages.python, process.platform === 'win32' ? 'python' : 'python3')
+    assert.equal(withSystemPackages.pythonPath, path.join(empty, '.python-packages'))
   } finally {
     rmSync(root, { recursive: true, force: true })
   }

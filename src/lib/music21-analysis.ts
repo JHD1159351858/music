@@ -36,9 +36,13 @@ export interface Music21Interpreter { python: string; pythonPath?: string }
 
 const interpreterCache = new Map<string, Music21Interpreter>()
 
+// 必须导入 converter：残缺安装（空 __init__.py）会让 `import music21` 变成 namespace package 而“成功”，
+// 只有真正导入子模块才能证明依赖完整，否则探活通过、analyze.py 一用就失败。
+const PROBE = 'import music21, defusedxml; from music21 import converter'
+
 function usable(interpreter: Music21Interpreter): boolean {
   try {
-    execFileSync(interpreter.python, ['-c', 'import music21, defusedxml'], {
+    execFileSync(interpreter.python, ['-c', PROBE], {
       encoding: 'utf8', timeout: 15_000, stdio: 'ignore',
       env: interpreter.pythonPath ? { ...process.env, PYTHONPATH: interpreter.pythonPath } : process.env,
     })
@@ -52,16 +56,22 @@ export function resolveMusic21Python(projectRoot: string = process.cwd()): Music
   const cached = interpreterCache.get(projectRoot)
   if (cached) return cached
   const packages = path.join(projectRoot, '.python-packages')
+  // 只有现成的依赖目录才值得加 PYTHONPATH 候选；残缺目录会探活失败后自然跳过。
+  const hasPackages = existsSync(path.join(packages, 'music21'))
   const candidates: Music21Interpreter[] = []
-  const venv = path.join(projectRoot, '.venv-music21', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
-  if (existsSync(venv)) {
-    candidates.push({ python: venv })
-    // build.sh 的 venv 兜底方案把依赖 pip --target 装进 .python-packages，venv 自身 site-packages 可能为空。
-    if (existsSync(path.join(packages, 'music21'))) candidates.push({ python: venv, pythonPath: packages })
+  const add = (python: string) => {
+    candidates.push({ python })
+    if (hasPackages) candidates.push({ python, pythonPath: packages })
   }
+  const venv = path.join(projectRoot, '.venv-music21', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python')
+  if (existsSync(venv)) add(venv)
   const standalone = path.join(projectRoot, '.python-runtime', 'python', 'bin', 'python3')
-  if (process.platform !== 'win32' && existsSync(standalone)) candidates.push({ python: standalone, pythonPath: packages })
-  candidates.push({ python: process.platform === 'win32' ? 'python' : 'python3' })
+  if (process.platform !== 'win32' && existsSync(standalone)) {
+    // 自包含解释器自身不含依赖，优先带上 .python-packages 再试裸解释器。
+    if (hasPackages) candidates.push({ python: standalone, pythonPath: packages })
+    candidates.push({ python: standalone })
+  }
+  add(process.platform === 'win32' ? 'python' : 'python3')
   for (const candidate of candidates) {
     if (usable(candidate)) { interpreterCache.set(projectRoot, candidate); return candidate }
   }
