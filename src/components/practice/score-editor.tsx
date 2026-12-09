@@ -13,6 +13,7 @@ import { createScoreCoverCleanup } from './score-cover-cleanup'
 import type { ScorePdfPreviewPage } from './score-pdf'
 import { formatScorePdfRange } from './score-pdf-selection'
 import { ScorePdfPicker } from './score-pdf-picker'
+import { planScoreSelection } from './score-selection'
 import { ScoreBatchList } from './score-batch-list'
 import { getAutomaticScoreCover, getUploadedScoreCover } from './score-file-cover'
 import { DEPLOYMENT_UPLOAD_LIMIT, UPLOAD_LIMIT_LABEL } from './score-pdf-upload'
@@ -53,7 +54,7 @@ function makeDraft(files: File[], title = files[0].name.replace(/\.[^.]+$/, ''))
   return {
     id: crypto.randomUUID(), pages: files.map(makePage), title, composer: '',
     cover_file: null, cover: null, autoCover: true,
-    category: '', tips: '', published: false, target_classes: [], status: 'pending', error: '',
+    category: 'foreign', tips: '', published: false, target_classes: [], status: 'pending', error: '',
   }
 }
 
@@ -312,13 +313,15 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
     if (!files?.length || pdfBusy || pdfImport.current || saving) return
     let selected = Array.from(files)
     setPdfError('')
-    const pdfs = selected.filter(isPdf)
-    // 多份 PDF 一律整份逐页转图，每份单独成一首；单份 PDF 保留原交互
-    // （学生先确认页码，教师整份转图）。学生上传个人琴谱同样支持批量 PDF。
-    if (pdfs.length && (draftId || pdfs.length > 1 || isTeacher || selected.length > 1)) {
-      importPdfs(pdfs, draftId)
-      selected = selected.filter(file => !isPdf(file))
+    // 多份 PDF 一律整份逐页转图，每份单独成一首；个人只选一份 PDF 时才进选页器。
+    const plan = planScoreSelection(selected, { isTeacher, hasDraft: !!draftId })
+    if (plan.kind === 'import-pdfs') {
+      importPdfs(plan.pdfs, draftId)
+      selected = plan.rest
       if (!selected.length) return
+    } else if (plan.kind === 'pick-pages') {
+      void openPdfPicker(plan.pdf)
+      return
     }
     if (isTeacher && !draftId && selected.length > 1 && uploadMode === 'separate') {
       const rejected = selected.filter(file => file.size > MAX_UPLOAD_FILE_SIZE || !file.type.startsWith('image/'))
@@ -329,25 +332,16 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
         if (!selected.length) return
       }
     }
-    if (!isTeacher && selected.some(isPdf)) {
-      if (draftId || selected.length !== 1) {
-        setPdfError('请单独选择一份 PDF，然后选择要保存的页码。')
-        return
-      }
-      void openPdfPicker(selected[0])
-      return
-    }
     if (selected.some((file) => file.size > MAX_UPLOAD_FILE_SIZE)) {
       toast.error(`单个琴谱文件不能超过 ${UPLOAD_LIMIT_LABEL}`)
       return
     }
-    if (selected.some((file) => !file.type.startsWith('image/') && (!isTeacher || !isPdf(file)))) {
+    if (selected.some((file) => !file.type.startsWith('image/'))) {
       toast.error(isTeacher ? '请选择图片或 PDF 琴谱' : '个人琴谱请选择图片文件')
       return
     }
     const existingPages = draftId ? drafts.find((draft) => draft.id === draftId)?.pages ?? [] : []
-    const independentPdfs = isTeacher && !draftId && selected.every(isPdf)
-    const grouped = !!draftId || (uploadMode === 'grouped' && !independentPdfs)
+    const grouped = !!draftId || uploadMode === 'grouped'
     if (grouped && existingPages.length + selected.length > MAX_SCORE_PAGES) {
       toast.error(`每份琴谱最多添加 ${MAX_SCORE_PAGES} 张图片`)
       return
@@ -374,9 +368,10 @@ export function ScoreEditor({ userId, score, isTeacher, classNames, onClose, onS
 
   const save = async () => {
     if (pdfBusy || pdfImport.current || saveInProgress.current) return
-    const invalid = new Set(pending.filter(draft => !draft.title.trim() || !draft.composer.trim() || !draft.category || !draft.pages.length).map(draft => draft.id))
+    const invalid = new Set(pending.filter(draft => !draft.title.trim() || !draft.pages.length || (isTeacher && (!draft.composer.trim() || !draft.category))).map(draft => draft.id))
     if (invalid.size) {
-      setDrafts(all => all.map(draft => invalid.has(draft.id) ? { ...draft, status: 'error', error: '请补全曲名、作曲家、分类，并选择琴谱文件' } : draft))
+      const message = isTeacher ? '请补全曲名、作曲家、分类，并选择琴谱文件' : '请补全曲名并选择琴谱文件'
+      setDrafts(all => all.map(draft => invalid.has(draft.id) ? { ...draft, status: 'error', error: message } : draft))
       setBatchIndex(drafts.findIndex(draft => invalid.has(draft.id)))
       toast.error(`${invalid.size} 份琴谱需要补全必填内容`)
       if (!batch || invalid.size === pending.length) return
