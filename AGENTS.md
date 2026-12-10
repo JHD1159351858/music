@@ -90,3 +90,14 @@
 
 - 模板默认预装核心组件库 `shadcn/ui`，位于`src/components/ui/`目录下
 - Next.js 项目**必须默认**采用 shadcn/ui 组件、风格和规范，**除非用户指定用其他的组件和规范。**
+
+## 部署注意（从 GitHub 拉代码部署时必读）
+
+- **生产运行容器没有 python3**（实测日志：`[music21] WARN: 无系统 python3，跳过启动期自愈`），构建期装的 `.python-runtime`/`.python-packages` 也不会进入运行容器。因此琴谱分析在生产走**纯 JS 解析**（`parseNotation`/`xmlAnalysis` + `src/lib/mxl.ts` 解压 `.mxl`），`scripts/build.sh` 检测不到系统 python3 时直接 `SKIP`，**不要再按旧文档配置 Python 依赖**，也不要再让构建白下载 239MB 解释器。
+- **环境变量不在仓库里**，必须在部署平台配置：`ZHIYIN_SESSION_SECRET`（不配会落 `data/.auth-secret`，数据目录丢失即全员登录态失效）、`ZHIYIN_PUBLIC_ORIGIN`（origin 校验，必须是精确外部域名，否则 403「请求来源无效」）、`CHAOXING_SSO_BASE_URL`/`CHAOXING_SSO_SHARED_SECRET`、`ZHIYIN_TEACHER_SECURITY_PASSWORD`（默认 `123456`，部署必须改）、`ZHIYIN_STORAGE_MODE`、`ZHIYIN_DATA_DIR`。`ZHIYIN_FILE_STORAGE=coze` 已写在 `.coze` 的 run 命令里。
+- **数据持久化**：SQLite 默认落在 `data/zhiyin.sqlite`（`/data/` 已 gitignore）。若部署容器的工作区不持久，每次部署都会清空练琴记录/琴谱/任务，必须把 `ZHIYIN_DATA_DIR` 指到持久卷并定期备份整个目录。
+- **Supabase 模式要跑迁移**：`drizzle/0013_score_library.sql`（score_folders、score_strokes）、`0014_learning_activity.sql`（student_visits）、`0015_map_locations.sql`（map_locations）。缺迁移时 `/api/score-folders`、`/api/stats` 会报 `Could not find the table ... in the schema cache`。选 local(SQLite) 模式则 `local-database.ts` 自动建表，无需迁移。
+- **上传体积**：部署网关对单请求体硬限制 16MiB（超限返回 `request_body_too_large`）。PDF 已改为前端逐页转图，每张图片远小于限制；单张图片仍受 `UPLOAD_LIMIT_LABEL` 约束。
+- **构建/启动入口**：`bash scripts/build.sh` + `bash scripts/start.sh`，端口 5000、绑定 `0.0.0.0`（见 `.coze` 的 `[deploy]`）。
+- **部署切流期间**点击操作可能收到平台级 `{"error_code":"lease_route_error"}`（网关路由租约错误），等 30–60 秒重试即可，不是业务代码问题。
+- **部署后验证**：`/` 200；教师登录 `POST /api/auth/start` 200；`POST /api/analysis` 上传 MusicXML 返回 200（不应是 503）；学生个人琴谱一次选多份 PDF 应各自成卡。
