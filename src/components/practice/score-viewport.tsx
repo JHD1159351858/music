@@ -5,7 +5,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { canPinchScoreRegion, canTurnFromScoreRegion, fitScoreScale, getScoreDragDirection, INITIAL_SCORE_VIEW, pinchScoreView, zoomScoreAt, type Point, type ScoreGestureRegion, type ScorePane, type ScoreTurnDirection, type ScoreView } from './score-viewport-math'
 
-export interface ScoreViewportPage { src: string; alt: string }
+import { ScoreInk } from './score-ink'
+import type { ScoreTool } from '@/lib/score-strokes'
+
+export interface ScoreViewportPage { src: string; alt: string; inkEndpoint?: string }
 interface Spread {
   current: ScoreViewportPage[]
   previous: ScoreViewportPage[]
@@ -13,7 +16,7 @@ interface Spread {
   onTurn: (direction: ScoreTurnDirection) => void
 }
 interface PaneControl { view: ScoreView; onChange: (view: ScoreView) => void }
-type Props = PaneControl & (
+type Props = PaneControl & { tool?: ScoreTool } & (
   { src: string; title: string; spread?: never; rightPane?: never } | { src?: never; title?: never; spread: Spread; rightPane?: PaneControl }
 )
 type Gesture = { region: ScoreGestureRegion; view: ScoreView; point: Point; distance: number; turning: boolean }
@@ -34,7 +37,7 @@ function scorePoint(element: HTMLDivElement, region: ScoreGestureRegion, clientX
   return { x: clientX - rect.left - rect.width / 2, y: clientY - rect.top - rect.height / 2 }
 }
 
-export function ScoreViewport({ src, title, spread, view, onChange, rightPane }: Props) {
+export function ScoreViewport({ src, title, spread, view, onChange, rightPane, tool = 'read' }: Props) {
   const container = useRef<HTMLDivElement>(null)
   const viewRef = useRef({ left: view, right: rightPane?.view ?? INITIAL_SCORE_VIEW })
   const changeRef = useRef({ left: onChange, right: rightPane?.onChange })
@@ -168,13 +171,13 @@ export function ScoreViewport({ src, title, spread, view, onChange, rightPane }:
       if (region !== 'gutter') update(region, INITIAL_SCORE_VIEW)
     }}
   >
-    {spread ? <ScoreSpreadRail spread={spread} view={view} rightView={rightPane?.view} offset={dragOffset} dragging={dragging} showNeighbors={showNeighbors} /> : <img
+    {spread ? <ScoreSpreadRail spread={spread} tool={tool} view={view} rightView={rightPane?.view} offset={dragOffset} dragging={dragging} showNeighbors={showNeighbors} /> : <img
       src={src} alt={`${title}完整琴谱`} draggable={false}
       onLoad={event => setImage({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
       className="pointer-events-none absolute max-w-none select-none"
       style={{ width: image.width * scale, height: image.height * scale, left: `calc(50% + ${view.x}px)`, top: `calc(50% + ${view.y}px)`, transform: 'translate(-50%, -50%)' }}
     />}
-    {dual && <div className={`pointer-events-none ${DUAL_SCORE_AREA} ${SCORE_COLUMNS}`}>
+    {dual && tool === 'read' && <div className={`pointer-events-none ${DUAL_SCORE_AREA} ${SCORE_COLUMNS}`}>
       <div data-score-region="left" className="pointer-events-auto" />
       <div data-score-region="gutter" role="group" aria-label={canTurn ? '中缝拖动翻谱' : undefined} className="pointer-events-auto relative flex items-center justify-center">
         {canTurn && <>
@@ -184,11 +187,19 @@ export function ScoreViewport({ src, title, spread, view, onChange, rightPane }:
       </div>
       <div data-score-region="right" className="pointer-events-auto" />
     </div>}
-    <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[10px] text-muted-foreground">{dual ? dualHint : `${hint} · 滚轮／双指缩放 · 双击复位`}</p>
+    <p className="pointer-events-none absolute inset-x-0 bottom-1 text-center text-[10px] text-muted-foreground">{tool !== 'read' ? (tool === 'erase' ? '点选笔迹擦除' : '在谱面上书写，松手自动保存') : dual ? dualHint : `${hint} · 滚轮／双指缩放 · 双击复位`}</p>
   </div>
 }
 
-function ScoreSpreadRail({ spread, view, rightView, offset, dragging, showNeighbors }: { spread: Spread; view: ScoreView; rightView?: ScoreView; offset: number; dragging: boolean; showNeighbors: boolean }) {
+function InkPage({ page, tool, view }: { page: ScoreViewportPage; tool: ScoreTool; view: ScoreView }) {
+  const [natural, setNatural] = useState({ width: 0, height: 0 })
+  return <div className="relative h-full w-full" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.zoom})` }}>
+    <img src={page.src} alt={page.alt} draggable={false} className="h-full w-full object-contain" onLoad={event => setNatural({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })} />
+    {page.inkEndpoint && natural.width > 0 && <ScoreInk key={page.inkEndpoint} endpoint={page.inkEndpoint} tool={tool} {...natural} />}
+  </div>
+}
+
+function ScoreSpreadRail({ spread, tool, view, rightView, offset, dragging, showNeighbors }: { spread: Spread; tool: ScoreTool; view: ScoreView; rightView?: ScoreView; offset: number; dragging: boolean; showNeighbors: boolean }) {
   const groups = [spread.previous, spread.current, spread.next]
   const previousPage = spread.previous.at(-1)
   const nextPage = spread.next[0]
@@ -208,7 +219,7 @@ function ScoreSpreadRail({ spread, view, rightView, offset, dragging, showNeighb
           {pages.map((page, pageIndex) => {
             const pane = pageIndex === 0 ? view : rightView ?? INITIAL_SCORE_VIEW
             return <div key={pageIndex} className={`h-full min-h-0 min-w-0 ${pages.length === 2 ? `overflow-hidden ${pageIndex === 0 ? 'col-start-1' : 'col-start-3'}` : ''}`}>
-              <img src={page.src} alt={current ? page.alt : ''} draggable={false} className="h-full w-full object-contain" style={current ? { transform: `translate(${pane.x}px, ${pane.y}px) scale(${pane.zoom})` } : undefined} />
+              {current && page.inkEndpoint ? <InkPage page={page} tool={tool} view={pane} /> : <img src={page.src} alt={current ? page.alt : ''} draggable={false} className="h-full w-full object-contain" style={current ? { transform: `translate(${pane.x}px, ${pane.y}px) scale(${pane.zoom})` } : undefined} />}
             </div>
           })}
         </div>

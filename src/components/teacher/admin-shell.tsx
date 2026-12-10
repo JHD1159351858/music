@@ -20,6 +20,7 @@ const navigation = [
   { href: '/teacher/semesters', label: '学期目标', icon: CalendarRange },
   { href: '/teacher/knowledge', label: '课程知识', icon: BookOpen },
   { href: '/teacher/community', label: '社区管理', icon: MessagesSquare },
+  { href: '/teacher/stats', label: '课堂统计', icon: LayoutDashboard },
   { href: '/teacher/records', label: '练习记录', icon: Timer },
 ]
 

@@ -2,14 +2,18 @@ import { LLMClient, Config, HeaderUtils, type Message } from 'coze-coding-dev-sd
 import { z } from 'zod'
 import { actor, apiRoute, ApiError, readJson } from '@/lib/teaching-server'
 import { retrieveKnowledge } from '@/lib/course-knowledge'
-import { ALMANAC_TITLE } from '@/lib/composers'
+import { performanceQuestion } from '@/lib/music-performances'
+import { ALMANAC_TITLE, CHINA_COMPOSERS, EUROPE_COMPOSERS } from '@/lib/composers'
 import { findMapMusician } from '@/lib/map-musicians'
 import { verifyScoreAnalysisReceipt } from '@/lib/score-analysis-receipt'
 import { scoreAnalysisContext } from '@/lib/score-analysis-context'
 import { getAnalysisHistoryResult } from '@/lib/analysis-history'
 import { scoreExplanationResponse } from '@/lib/score-explanation-server'
 
+import { recordVisit } from '@/lib/student-activity'
+
 const chatSchema = z.object({
+  conversationId: z.uuid().optional(),
   messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().trim().min(1).max(6000) })).min(1).max(40),
   context: z.union([
     z.object({ kind: z.enum(['score', 'composer']), composerId: z.string().max(80).optional(), name: z.string().max(160).optional(), analysis: z.record(z.string(), z.unknown()).optional() }),
@@ -21,7 +25,11 @@ export async function POST(request: Request) {
   return apiRoute(async () => {
     const raw = await readJson(request)
     const { user, supabase } = await actor(request, raw)
-    const { messages, context } = chatSchema.parse(raw)
+    const { messages, context, conversationId } = chatSchema.parse(raw)
+    if (user.role === 'student' && conversationId && messages.at(-1)?.role === 'user') {
+      try { await recordVisit(supabase, user.id, 'assistant', conversationId) }
+      catch { console.error('Could not record assistant visit') }
+    }
     if (context?.kind === 'score-intro') {
       const result = await getAnalysisHistoryResult(supabase, user.id, context.historyId)
       return scoreExplanationResponse(request.signal, result, supabase, user.id, messages)
@@ -32,7 +40,10 @@ export async function POST(request: Request) {
     const knowledge = await retrieveKnowledge(`${question} ${context?.kind === 'score' ? context.name ?? '' : ''}`)
     const composer = context?.kind === 'composer' && context.composerId
       ? await findMapMusician(supabase, context.composerId)
-      : undefined
+      : !context ? [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS]
+        .filter(person => question.includes(person.name) || (person.almanac?.originalName && question.toLowerCase().includes(person.almanac.originalName.toLowerCase())))
+        .sort((a, b) => b.name.length - a.name.length)[0] : undefined
+    const recommendations = performanceQuestion(question, composer?.name ?? '')
     const references = knowledge.map(entry => ({ title: entry.title, url: entry.source_url }))
     if (composer) references.push({ title: `${composer.name} · 地图已收录资料`, url: null }, ...composer.sources)
     if (composer?.almanac) references.push({ title: ALMANAC_TITLE, url: null })
@@ -52,6 +63,7 @@ export async function POST(request: Request) {
         const emit = (data: unknown) => controller.enqueue(encoder.encode(`data: ${typeof data === 'string' ? data : JSON.stringify(data)}\n\n`))
         try {
           emit({ sources: references })
+          if (recommendations.length) emit({ recommendations })
           const client = new LLMClient(new Config(), HeaderUtils.extractForwardHeaders(request.headers))
           const llmMessages: Message[] = [{ role: 'system', content: systemPrompt }, ...messages]
           for await (const chunk of client.stream(llmMessages, { temperature: 0.2 })) {

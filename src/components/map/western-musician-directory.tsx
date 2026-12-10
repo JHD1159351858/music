@@ -1,16 +1,15 @@
 'use client'
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { BookOpen, ChevronDown, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ALMANAC_TITLE, type Composer } from '@/lib/composers'
 
-function searchText(value: string) {
-  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-}
+import { musicianSearchIndex, searchMusicians } from '@/lib/musician-search'
 
-export function WesternMusicianDirectory({ people, era, selectedId, onSelect }: {
+export function MusicianDirectory({ people, era, selectedId, onSelect, region }: {
+  region: '中国' | '西方'
   people: Composer[]
   era: string
   selectedId: string | null
@@ -20,12 +19,9 @@ export function WesternMusicianDirectory({ people, era, selectedId, onSelect }: 
   const [expanded, setExpanded] = useState(false)
   const [firstRowCount, setFirstRowCount] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
-  const term = searchText(query.trim())
-  const matches = people.filter(person => {
-    if (!term) return person.era === era
-    const row = person.almanac
-    return searchText([person.name, row?.name, row?.originalName, row?.period, row?.country, row?.role, row?.school, row?.works, person.works].join(' ')).includes(term)
-  })
+  const term = query.trim()
+  const index = useMemo(() => musicianSearchIndex(people), [people])
+  const matches = searchMusicians(index, term, era)
   useLayoutEffect(() => {
     const list = listRef.current
     if (!list) return
@@ -39,23 +35,23 @@ export function WesternMusicianDirectory({ people, era, selectedId, onSelect }: 
     observer.observe(list)
     return () => observer.disconnect()
   }, [term, era, people])
-  return <section aria-label="西方音乐家名录" className="space-y-3 rounded-xl border border-border bg-card p-4">
+  return <section aria-label={region + '音乐家名录'} className="space-y-3 rounded-xl border border-border bg-card p-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <BookOpen aria-hidden className="size-4 text-primary" />
-        <h2 className="font-serif text-base font-semibold">西方音乐家名录</h2>
+        <h2 className="font-serif text-base font-semibold">{region}音乐家名录</h2>
         <span role="status" className="text-xs text-muted-foreground">{term ? '匹配' : '本期'} {matches.length} 位 · 共 {people.length} 位</span>
       </div>
       <div className="flex w-full items-center gap-2 sm:w-auto">
         <label className="relative min-w-0 flex-1 sm:w-72"><Search aria-hidden className="absolute left-3 top-2.5 size-4 text-muted-foreground" />
-          <Input type="search" aria-label="搜索西方音乐家" placeholder="跨时期搜索姓名、作品或流派" value={query} onChange={event => { setQuery(event.target.value); setExpanded(false) }} className="pl-9" />
+          <Input type="search" aria-label={'搜索' + region + '音乐家'} placeholder="跨时期搜索姓名、作品或流派" value={query} onChange={event => { setQuery(event.target.value); setExpanded(false) }} className="pl-9" />
         </label>
-        {firstRowCount > 0 && firstRowCount < matches.length && <Button type="button" variant="outline" size="sm" aria-expanded={expanded} aria-controls="western-musician-list" onClick={() => setExpanded(!expanded)}>
+        {firstRowCount > 0 && firstRowCount < matches.length && <Button type="button" variant="outline" size="sm" aria-expanded={expanded} aria-controls="map-musician-list" onClick={() => setExpanded(!expanded)}>
           {expanded ? '收起' : '显示更多'}<ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
         </Button>}
       </div>
     </div>
-    {matches.length ? <div id="western-musician-list" ref={listRef} className={`relative flex flex-wrap gap-2 p-1 ${expanded ? '' : 'max-h-10 overflow-clip'}`} aria-label="音乐家名单">
+    {matches.length ? <div id="map-musician-list" ref={listRef} className={`relative flex flex-wrap gap-2 p-1 ${expanded ? '' : 'max-h-10 overflow-clip'}`} aria-label="音乐家名单">
       {matches.map((person, index) => <Button key={person.id} type="button" size="sm" variant={selectedId === person.id ? 'default' : 'outline'} aria-pressed={selectedId === person.id}
         className={!expanded && index >= firstRowCount ? 'invisible' : undefined}
         onClick={() => { onSelect(person); document.getElementById('music-history-profile')?.focus() }}>

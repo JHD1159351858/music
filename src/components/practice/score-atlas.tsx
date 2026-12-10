@@ -52,7 +52,7 @@ export function ScoreAtlas({ scope, catalog, candidates, matchedCount, composer,
     <div className="score-atlas-copy">
       <div className="score-atlas-scope"><Disc3 aria-hidden size={16} />{scope}</div>
       <h2>曲目星图</h2>
-      <p className="score-atlas-stats"><span>收录 <b>{catalog.length}</b> 首</span><span><b>{composerCount}</b> 位作曲家</span><span><b>{periodCount}</b> 个时期</span></p>
+      <p className="score-atlas-stats"><span>收录 <b>{catalog.length}</b> 套</span><span><b>{composerCount}</b> 位作曲家</span><span><b>{periodCount}</b> 个时期</span></p>
       <div className="score-atlas-dimensions" role="group" aria-label="曲目分布维度">
         {(['composer', 'period'] as const).map(key => <button type="button" key={key} aria-pressed={dimension === key}
           onClick={() => { setDimension(key); setPage(0) }}>{key === 'composer' ? '按作曲家' : '按时期'}</button>)}
@@ -66,13 +66,13 @@ export function ScoreAtlas({ scope, catalog, candidates, matchedCount, composer,
     <div className="score-atlas-field">
       <div className="score-atlas-chart" role="group" aria-label={dimension === 'composer' ? '作曲家分布' : '时期分布'}>
         <div className="score-atlas-orbits" aria-hidden><i/><i/><i/></div>
-        <div className="score-atlas-hub" role="status" aria-label={`匹配 ${matchedCount} 首曲目`}><strong>{matchedCount}</strong><span>匹配曲目</span></div>
+        <div className="score-atlas-hub" role="status" aria-label={`匹配 ${matchedCount} 套曲目`}><strong>{matchedCount}</strong><span>匹配曲目</span></div>
         {nodes.map(([label, count], i) => {
           const angle = nodes.length === 1 ? -Math.PI / 5 : (Math.PI * 2 * i / nodes.length) - (nodes.length % 2 ? Math.PI / 2 : 0)
-          return <button key={dimension + label} type="button" className="score-atlas-node" aria-label={`筛选${label}，${count}首曲目`}
-            title={`${label} · ${count} 首`} aria-pressed={selected === label} onClick={() => pick(label)}
+          return <button key={dimension + label} type="button" className="score-atlas-node" aria-label={`筛选${label}，${count}套曲目`}
+            title={`${label} · ${count} 套`} aria-pressed={selected === label} onClick={() => pick(label)}
             style={{ left: `${50 + Math.cos(angle) * 36}%`, top: `${48 + Math.sin(angle) * 33}%`, '--disc-size': `${26 + 13 * Math.sqrt(count / largestCount)}px` } as CSSProperties}>
-            <i aria-hidden className="score-atlas-disc" /><span className="score-atlas-node-name">{label}</span><small>{count} 首</small>
+            <i aria-hidden className="score-atlas-disc" /><span className="score-atlas-node-name">{label}</span><small>{count} 套</small>
           </button>
         })}
       </div>

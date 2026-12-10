@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { projectWesternCoordinates, westernRegionPointToWorld, type WesternRegion } from './world-map-math'
+import { westernLongitudeFraction, westernMapPoint, westernRegionContains, projectWesternCoordinates, westernRegionPointToWorld, type WesternRegion } from './world-map-math'
 import { westernArtworkFrames, westernPointFromArtwork, westernPointOnArtwork } from './western-artwork'
 
 test('London, New York and Warsaw land on the same illustration landmarks in overview and regional frames', () => {
@@ -27,4 +27,16 @@ test('clicking the displayed position of an existing western pin preserves its s
   }
   assert.equal(westernPointFromArtwork({ x: 3, y: 5 }, 'world'), null)
   assert.equal(westernPointFromArtwork({ x: 50, y: 93 }, 'world'), null)
+})
+
+test('a birthplace in Hailar is visible on the full illustration and can be saved as a teacher point', () => {
+  const source = { longitude: 119.72927, latitude: 49.2104 } as Parameters<typeof westernMapPoint>[0]
+  const world = westernMapPoint(source)!
+  assert.ok(westernRegionContains(source, 'world'))
+  assert.equal(westernRegionContains(source, 'europe'), false)
+  const shown = westernPointOnArtwork(world, 'world')
+  assert.ok(shown.x > 68 && shown.x < 76 && shown.y > 30 && shown.y < 36)
+  const saved = westernPointFromArtwork(shown, 'world')!
+  const reopened = westernMapPoint({ x: saved.x * westernLongitudeFraction, y: saved.y, map_revision: 'western-world-geography' } as typeof source)!
+  assert.ok(Math.abs(reopened.x - world.x) < 1e-5 && Math.abs(reopened.y - world.y) < 1e-5)
 })

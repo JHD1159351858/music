@@ -58,6 +58,7 @@ function StudentAssistant({ userId }: { userId: string }) {
   const inPractice = pathname.startsWith('/practice/session/')
   const [open, setOpen] = useState(false)
   const [visited, setVisited] = useState(false)
+  const [tab, setTab] = useState('chat')
   const [motion, setMotion] = useState<'running' | 'paused' | 'reduced'>('running')
   const [repertoireReminder, setRepertoireReminder] = useState<'waiting' | 'visible' | 'dismissed'>('waiting')
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -128,9 +129,9 @@ function StudentAssistant({ userId }: { userId: string }) {
     </div>
     {visited && <section id="course-assistant" role="dialog" aria-modal="false" aria-labelledby="course-assistant-title" aria-describedby="course-assistant-description" data-practice={inPractice ? '' : undefined} className={`concert-assistant course-assistant-popover ${open ? 'flex' : 'hidden'} fixed right-3 bottom-48 z-50 h-[min(620px,calc(100dvh-13rem))] w-[min(420px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-xl border border-primary/30 bg-background shadow-xl md:right-6 md:bottom-36 md:h-[min(640px,calc(100dvh-10rem))]`}>
       <header className="flex items-center justify-between gap-3 border-b border-border bg-card px-4 py-3"><div className="flex min-w-0 items-center gap-3"><span aria-hidden className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/40 bg-primary/5"><Image src="/home/journey-robot.png" alt="" width={32} height={40} className="h-10 w-8 object-contain" /></span><div><h2 id="course-assistant-title" className="font-serif text-lg text-primary">知音课程助手</h2><p id="course-assistant-description" className="mt-1 text-xs text-muted-foreground">查阅课程资料，随时提问；未收录内容会提示超出范围。</p></div></div><Button ref={closeRef} variant="ghost" size="icon" aria-label="收起知音课程助手" onClick={close}><X className="size-4" /></Button></header>
-      <Tabs defaultValue="chat" className="min-h-0 flex-1 gap-3 p-3">
+      <Tabs value={tab} onValueChange={setTab} className="min-h-0 flex-1 gap-3 p-3">
         <TabsList className="w-full"><TabsTrigger className="flex-1" value="chat">课程答疑</TabsTrigger><TabsTrigger className="flex-1" value="materials">课程资料</TabsTrigger></TabsList>
-        <TabsContent forceMount value="chat" className="min-h-0 flex-1 data-[state=inactive]:hidden"><ChatPanel className="h-full" placeholder="围绕课程内容向知音提问…" /></TabsContent>
+        <TabsContent forceMount value="chat" className="min-h-0 flex-1 data-[state=inactive]:hidden"><ChatPanel visible={open && tab === 'chat'} className="h-full" placeholder="围绕课程内容向知音提问…" /></TabsContent>
         <TabsContent value="materials" className="min-h-0 flex-1 flex flex-col"><CourseMaterials /></TabsContent>
       </Tabs>
     </section>}

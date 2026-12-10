@@ -92,6 +92,27 @@
       "when": 1794230714717,
       "tag": "0012_score_style",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796860800014,
+      "tag": "0013_score_library",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796860800015,
+      "tag": "0014_learning_activity",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796860800016,
+      "tag": "0015_map_locations",
+      "breakpoints": true
     }
   ]
 }

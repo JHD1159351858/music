@@ -41,7 +41,8 @@ export function TaskForm({ userId, task, scores, students, embedded = false, onC
   const [audience, setAudience] = useState<Audience>(task?.audience ?? 'all')
   const [classes, setClasses] = useState<string[]>(task?.target_classes ?? [])
   const [studentIds, setStudentIds] = useState<string[]>(task?.target_student_ids ?? [])
-  const [scoreMode, setScoreMode] = useState<'fixed' | 'random'>(task?.score_mode ?? 'fixed')
+  const [scoreMode, setScoreMode] = useState<'fixed' | 'random' | 'free'>(task?.free_choice ? 'free' : task?.score_mode ?? 'fixed')
+  const [minutes, setMinutes] = useState(task?.practice_minutes?.toString() ?? '')
   const [scoreId, setScoreId] = useState(task?.score_id ?? '')
   const [requirements, setRequirements] = useState<Record<'audio' | 'record' | 'video', Requirement>>(task?.requirements ?? { audio: 'required', record: 'required', video: 'off' })
   const [saving, setSaving] = useState(false)
@@ -82,7 +83,7 @@ export function TaskForm({ userId, task, scores, students, embedded = false, onC
     try {
       await teachingApi(task ? `/api/tasks/${task.id}` : '/api/tasks', {
         method: task ? 'PATCH' : 'POST',
-        ...jsonBody({ user_id: userId, title: title.trim(), description: description.trim(), start_at: new Date(startsAt).toISOString(), end_at: new Date(endsAt).toISOString(), audience, target_classes: audience === 'classes' ? classes : [], target_student_ids: audience === 'students' ? studentIds : [], score_mode: scoreMode, score_id: scoreMode === 'fixed' ? scoreId : null, requirements }),
+        ...jsonBody({ user_id: userId, title: title.trim(), description: description.trim(), start_at: new Date(startsAt).toISOString(), end_at: new Date(endsAt).toISOString(), audience, target_classes: audience === 'classes' ? classes : [], target_student_ids: audience === 'students' ? studentIds : [], score_mode: scoreMode === 'free' ? 'random' : scoreMode, free_choice: scoreMode === 'free', practice_minutes: minutes ? Number(minutes) : null, score_id: scoreMode === 'fixed' ? scoreId : null, requirements }),
       })
       toast.success(task ? '任务已更新' : '任务已发布')
       onSaved()
@@ -109,9 +110,10 @@ export function TaskForm({ userId, task, scores, students, embedded = false, onC
           </div>
           <div className="space-y-3">
             <Label>练习曲目</Label>
-            <Select value={scoreMode} onValueChange={(value: 'fixed' | 'random') => setScoreMode(value)}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed">从琴谱库指定</SelectItem><SelectItem value="random">系统随机挑选已发布曲目</SelectItem></SelectContent></Select>
-            {scoreMode === 'fixed' ? <><Select value={scoreId} onValueChange={setScoreId}><SelectTrigger className="w-full"><SelectValue placeholder="请选择已发布琴谱" /></SelectTrigger><SelectContent>{availableScores.map((score) => <SelectItem key={score.id} value={score.id}>{score.title} · {score.composer}</SelectItem>)}</SelectContent></Select><p className="text-xs text-muted-foreground">仅展示当前任务范围内所有学生均可查看的琴谱；没有可选曲目时，请调整任务范围或琴谱发布班级。</p></> : <p className="text-xs text-muted-foreground">系统按班级可见范围为每位学生分配一首曲目，同一任务中分配结果保持一致。面向全体学生时，需至少一份向全部班级发布的琴谱。</p>}
+            <Select value={scoreMode} onValueChange={(value: 'fixed' | 'random' | 'free') => setScoreMode(value)}><SelectTrigger className="w-full"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="fixed">从琴谱库指定</SelectItem><SelectItem value="random">系统随机挑选已发布曲目</SelectItem><SelectItem value="free">学生去曲库自选</SelectItem></SelectContent></Select>
+            {scoreMode === 'fixed' ? <><Select value={scoreId} onValueChange={setScoreId}><SelectTrigger className="w-full"><SelectValue placeholder="请选择已发布琴谱" /></SelectTrigger><SelectContent>{availableScores.map((score) => <SelectItem key={score.id} value={score.id}>{score.title} · {score.composer}</SelectItem>)}</SelectContent></Select><p className="text-xs text-muted-foreground">仅展示当前任务范围内所有学生均可查看的琴谱；没有可选曲目时，请调整任务范围或琴谱发布班级。</p></> : scoreMode === 'free' ? <p className="text-xs text-muted-foreground">学生可从任务进入曲库，选择自己的练习曲目。</p> : <p className="text-xs text-muted-foreground">系统按班级可见范围为每位学生分配一首曲目，同一任务中分配结果保持一致。面向全体学生时，需至少一份向全部班级发布的琴谱。</p>}
           </div>
+          <div className="space-y-2"><Label htmlFor="task-minutes">累计练习目标（分钟，可选）</Label><Input id="task-minutes" type="number" min="1" max="525600" value={minutes} onChange={event => setMinutes(event.target.value)} /></div>
           <div className="space-y-3"><Label>提交要求</Label>{MATERIALS.map(({ key, label }) => <div key={key} className="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2"><span className="text-sm">{label}</span><Select value={requirements[key]} onValueChange={(value: Requirement) => setRequirements((current) => ({ ...current, [key]: value }))}><SelectTrigger className="w-28"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="required">必交</SelectItem><SelectItem value="optional">选交</SelectItem><SelectItem value="off">无需提交</SelectItem></SelectContent></Select></div>)}</div>
           <Button type="submit" className="w-full" disabled={saving || (scoreMode === 'fixed' && !availableScores.some((score) => score.id === scoreId))}>{saving ? '保存中…' : task ? '保存修改' : '发布任务'}</Button>
         </form>

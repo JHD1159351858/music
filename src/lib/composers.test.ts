@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { CHINA_COMPOSERS, CHINA_ERAS, EUROPE_COMPOSERS, EUROPE_ERAS } from './composers'
 
+import { musicianSearchIndex, searchMusicians } from './musician-search'
+
 const existingWesternIds = ['bach', 'mozart', 'beethoven', 'chopin', 'debussy', 'stravinsky', 'gershwin']
 const locatedProfiles = [...CHINA_COMPOSERS, ...EUROPE_COMPOSERS.filter(person => existingWesternIds.includes(person.id))]
 
@@ -107,4 +109,11 @@ test('representative locations fall in their regions on the map', () => {
     assert.ok(composer.x >= left && composer.x <= right && composer.y >= top && composer.y <= bottom, `${composer.name} 应位于${label}的底图范围`)
   }
   for (const composer of locatedProfiles) assert.ok(composer.x !== undefined && composer.y !== undefined && composer.x >= 0 && composer.x <= 100 && composer.y >= 0 && composer.y <= 100)
+})
+
+test('musician lookup accepts common translations, homophones and unaccented names across periods', () => {
+  const index = musicianSearchIndex([...CHINA_COMPOSERS, ...EUROPE_COMPOSERS])
+  for (const [query, id] of [['萧邦', 'chopin'], ['贝多分', 'beethoven'], ['莫札特', 'mozart'], ['zhenglvcheng', 'zhenglvcheng'], ['郑富恩', 'zhenglvcheng']]) {
+    assert.equal(searchMusicians(index, query, 'ancient')[0]?.id, id, query)
+  }
 })

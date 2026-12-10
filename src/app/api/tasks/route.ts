@@ -3,6 +3,7 @@ import { actor, apiRoute, withoutUserId, assignedScore, dbCheck, readJson, teach
 import { canReadScore, taskIsVisible, taskSchema } from '@/lib/teaching-validation'
 import type { PracticeTask, TaskScoreSummary, TaskSubmission, TeachingProfile, TeachingScore } from '@/lib/teaching-types'
 import { refreshScoreFiles, refreshSubmissionFiles } from '@/lib/teaching-files'
+import { taskPracticeSeconds } from '@/lib/task-practice'
 import { validateTaskScores } from '@/lib/task-scores'
 
 async function taskScoreSummaries(supabase: TeachingClient, user: TeachingProfile, scoreIds: (string | null | undefined)[]): Promise<Map<string, TaskScoreSummary>> {
@@ -33,7 +34,7 @@ export async function GET(request: Request) {
     const submissions = await refreshSubmissionFiles((submitted.data ?? []) as TaskSubmission[])
     if (user.role === 'student') {
       const visible = tasks.filter(task => taskIsVisible(task, user))
-      const assigned = await Promise.all(visible.map(async task => ({ ...task, assigned_score_id: await assignedScore(supabase, task, user), my_submission: submissions.find(submission => submission.task_id === task.id) ?? null })))
+      const assigned = await Promise.all(visible.map(async task => ({ ...task, practiced_seconds: (await taskPracticeSeconds(supabase, task, user.id))[user.id] ?? 0, assigned_score_id: await assignedScore(supabase, task, user), my_submission: submissions.find(submission => submission.task_id === task.id) ?? null })))
       const scores = await taskScoreSummaries(supabase, user, assigned.map(task => task.assigned_score_id))
       return NextResponse.json(assigned.map(task => ({ ...task, score: task.assigned_score_id ? scores.get(task.assigned_score_id) ?? null : null })))
     }

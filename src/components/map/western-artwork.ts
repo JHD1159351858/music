@@ -1,6 +1,6 @@
 import type { MapPoint } from './map-viewport-math'
 import { transformArtworkPoint } from './artwork-projection'
-import { projectWesternCoordinates, westernRegionPointToWorld, type WesternRegion } from './world-map-math'
+import { westernLongitudeFraction, projectWesternCoordinates, westernRegionPointToWorld, type WesternRegion } from './world-map-math'
 
 // Source rectangles in the supplied 1920 × 1072 illustration.
 export const westernArtworkFrames = {
@@ -83,8 +83,25 @@ const landmarks = [
   [18.5, -34.4, 993, 712], // Cape of Good Hope
   [43.4, -11.7, 1086, 612], // Mozambique Channel
   [51.3, 11.9, 1133, 507], // Horn of Africa
+  [180, 84, 1628, 147], // northeastern extent
+  [180, -60, 1621, 841], // southeastern extent
+  [158.4, 52.9, 1503, 346], // Kamchatka Peninsula
+  [139.7, 35.7, 1446, 431], // central Japan
+  [121.5, 31.2, 1385, 447], // lower Yangtze
+  [114.2, 22.3, 1349, 472], // Pearl River estuary
+  [87.9, 48.9, 1261, 354], // Altai mountains
+  [119.7, 49.2, 1370, 352], // Hulunbuir
+  [100.5, 13.7, 1297, 511], // Gulf of Thailand
+  [77.2, 28.6, 1213, 459], // northern India
+  [77.6, 8.1, 1226, 547], // southern tip of India
+  [115.9, -31.9, 1358, 708], // western Australia
+  [151.2, -33.9, 1512, 713], // southeastern Australia
+  [174.8, -41.3, 1591, 765], // New Zealand
+  [131.9, -12.3, 1414, 628], // northern Australia
+  [121, 14.6, 1415, 521], // Luzon
+  [101.7, 3.1, 1307, 560], // Malay Peninsula
 ].map(([lon, lat, x, y]) => ({
-  stored: projectWesternCoordinates(lon, lat, 'world'),
+  stored: { x: (lon + 180) / 360 * 100, y: projectWesternCoordinates(lon, lat, 'world').y },
   artwork: { x: x / sheet.width * 100, y: y / sheet.height * 100 },
 }))
 
@@ -114,12 +131,19 @@ const triangles = [
   [50, 53, 54], [53, 44, 54], [38, 46, 61], [45, 46, 38], [61, 46, 47], [49, 52, 50],
   [52, 53, 50], [53, 52, 44], [48, 46, 45], [48, 45, 44], [52, 48, 44], [46, 48, 47],
   [48, 49, 47], [48, 52, 49],
+  [2, 81, 1], [78, 71, 1], [72, 82, 2], [82, 81, 2], [78, 73, 71],
+  [77, 78, 1], [82, 87, 81], [84, 72, 71], [73, 84, 71], [77, 75, 78],
+  [87, 79, 81], [79, 87, 86], [87, 85, 86], [85, 87, 82], [79, 80, 81],
+  [80, 79, 77], [81, 80, 1], [80, 77, 1], [76, 75, 77], [79, 76, 77],
+  [75, 76, 86], [76, 79, 86], [74, 84, 73], [85, 74, 86], [74, 75, 86],
+  [74, 73, 78], [75, 74, 78], [74, 83, 84], [83, 74, 85], [83, 85, 82],
+  [83, 82, 72], [84, 83, 72],
 ]
 
 export function westernPointOnArtwork(point: MapPoint, region: WesternRegion): MapPoint {
   const frame = westernArtworkFrames[region]
   const stored = westernRegionPointToWorld(point, region)
-  const mapped = transformArtworkPoint(stored, landmarks, triangles, 'stored')
+  const mapped = transformArtworkPoint({ x: stored.x * westernLongitudeFraction, y: stored.y }, landmarks, triangles, 'stored')
   if (!mapped) throw new RangeError('Western map point outside the registered geography')
   return { x: (mapped.x / 100 * sheet.width - frame.x) / frame.width * 100,
     y: (mapped.y / 100 * sheet.height - frame.y) / frame.height * 100 }
@@ -129,8 +153,10 @@ export function westernPointFromArtwork(point: MapPoint, region: WesternRegion):
   const frame = westernArtworkFrames[region]
   const artwork = { x: (frame.x + point.x / 100 * frame.width) / sheet.width * 100,
     y: (frame.y + point.y / 100 * frame.height) / sheet.height * 100 }
-  const stored = transformArtworkPoint(artwork, landmarks, triangles, 'artwork')
-  if (!stored) return null
+  const full = transformArtworkPoint(artwork, landmarks, triangles, 'artwork')
+  if (!full) return null
+  const stored = { x: full.x / westernLongitudeFraction, y: full.y }
+  if (region === 'world') return stored
   const northWest = westernRegionPointToWorld({ x: 0, y: 0 }, region)
   const southEast = westernRegionPointToWorld({ x: 100, y: 100 }, region)
   return stored.x >= northWest.x - 1e-8 && stored.x <= southEast.x + 1e-8 &&

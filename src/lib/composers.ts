@@ -173,6 +173,33 @@ export const CHINA_COMPOSERS: Composer[] = [
     note: '《义勇军进行曲》在民族危亡时刻发出「起来」的呐喊，1949年被确定为代国歌，后正式成为国歌。',
     sources: [{ title: '云南党史网 · 聂耳出生于昆明甬道街', url: 'https://www.ynds.yn.gov.cn/html/jinianhuodong/2020/8/18/2f5fa5ce-4972-4ee6-8a7d-dd13432969ea.html', supportsLocation: true }, NIE_SOURCE, { title: '中国国家博物馆 · 聂耳生平与代表作', url: 'https://www.chnmuseum.cn/zl/zlhg/201812/t20181220_32442.shtml' }],
   },
+  {
+    id: 'heluting', name: '贺绿汀', years: '1903 — 1999年', era: 'modern', avatar: '',
+    region: '湖南邵东', locationLabel: '湖南邵东', locationKind: 'birthplace', ...chinaLocation(111.744, 27.258), birthRegion: 'china',
+    intro: '作曲家、音乐教育家，曾任上海音乐学院院长。', works: '钢琴曲《牧童短笛》《摇篮曲》，歌曲《游击队歌》。',
+    note: '聆听《牧童短笛》开头两条旋律怎样交替出现，可与钢琴课中的复调练习对照。',
+    sources: [{ title: '湖南省人民政府 · 贺绿汀出生地与历史录音', url: 'https://www.hunan.gov.cn/hnszf/hnyw/szdt/202307/t20230718_29403586.html', supportsLocation: true }],
+  }, {
+    id: 'huangzi', name: '黄自', years: '1904 — 1938年', era: 'modern', avatar: '',
+    region: '上海浦东川沙', locationLabel: '上海川沙', locationKind: 'birthplace', ...chinaLocation(121.698, 31.192), birthRegion: 'china',
+    intro: '作曲家、音乐教育家，在国立音专教授理论作曲。', works: '管弦乐《怀旧》、歌曲《玫瑰三愿》《西风的话》。',
+    note: '在艺术歌曲中，可对照演唱旋律与钢琴伴奏如何共同表达歌词。',
+    sources: [{ title: '上海音乐学院 · 黄自诞辰120周年', url: 'https://www.shcmusic.edu.cn/2024/0326/c2781a50571/page.htm', supportsLocation: true }],
+  }, {
+    id: 'dingshande', name: '丁善德', years: '1911 — 1995年', era: 'modern', avatar: '',
+    region: '江苏昆山', locationLabel: '江苏昆山', locationKind: 'birthplace', ...chinaLocation(120.982, 31.385), birthRegion: 'china',
+    intro: '作曲家、钢琴家、音乐教育家。', works: '《长征交响曲》《新疆舞曲》。',
+    note: '可从《新疆舞曲》的重音与节奏着手，体会钢琴怎样表现舞蹈的律动。',
+    sources: [{ title: '昆山市人民政府 · 纪念丁善德诞辰110周年', url: 'https://www.ks.gov.cn/kss/lvzx/202112/75367d80977144d49d61a69dc86f4eda.shtml', supportsLocation: true }],
+  }, {
+    id: 'zhenglvcheng', name: '郑律成', years: '1914 — 1976年', era: 'modern', avatar: '',
+    region: '出生地：今韩国光州', locationLabel: '吉林延吉（歌舞剧《郑律成》首演地）', locationKind: 'associated', ...chinaLocation(129.51, 42.89),
+    intro: '郑律成出生于今韩国光州，原名郑富恩，曾在延安从事音乐创作，1950年加入中国国籍。',
+    works: '《延安颂》《八路军进行曲》（后定为《中国人民解放军军歌》）。',
+    note: '2021年，延边大学创作的民族歌舞剧《郑律成》在吉林延吉首演。中国地图标注这处纪念演出地点。',
+    sources: [{ title: '外交部 · 中国音乐家郑律成的光州岁月', url: 'https://www.fmprc.gov.cn/web/zwbd_673032/ywfc_673029/202210/t20221019_10785764.shtml' },
+      { title: '人民网 · 民族歌舞剧《郑律成》在延吉首演', url: 'https://jl.people.com.cn/n2/2021/0430/c349771-34705482.html', supportsLocation: true }],
+  },
 ]
 
 const westernProfiles: Composer[] = [

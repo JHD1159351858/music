@@ -1,5 +1,8 @@
 import { NextResponse } from 'next/server'
-import { actor, apiRoute, dbCheck } from '@/lib/teaching-server'
+import { actor, apiRoute, dbCheck, readJson } from '@/lib/teaching-server'
+import { z } from 'zod'
+import { countVisits } from '@/lib/student-activity'
+import { publicClassRanking, setRankingSharing } from '@/lib/class-ranking'
 import type { TeachingProfile } from '@/lib/teaching-types'
 
 interface StatRecord { id: string; user_id: string; practice_date: string; duration_seconds: number }
@@ -80,7 +83,18 @@ export async function GET(request: Request) {
         avgSessionSeconds: selectedRecords.length ? Math.round(totalSeconds / selectedRecords.length) : 0,
       },
       ranking,
+      publicBoard: user.role === 'student' ? await publicClassRanking(supabase, user, from, today) : null,
+      visits: user.role === 'teacher' ? await countVisits(supabase, from, today, allowedIds) : null,
       trend,
     })
+  })
+}
+
+export async function PATCH(request: Request) {
+  return apiRoute(async () => {
+    const { user, supabase } = await actor(request)
+    const { share } = z.object({ share: z.boolean() }).parse(await readJson(request))
+    await setRankingSharing(supabase, user, share)
+    return NextResponse.json({ shared: share })
   })
 }

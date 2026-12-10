@@ -29,9 +29,9 @@ export function ScorePageNavigation({ index, count, size = 1, onChange }: { inde
   if (count < 2) return null
   const unit = size === 2 ? '组' : '页'
   const range = end - start > 1 ? `${start + 1}–${end}` : String(start + 1)
-  return <div ref={container} role="group" aria-label="琴谱翻页" className="flex shrink-0 items-center gap-1">
-    <Button variant="outline" size="icon" aria-label={`上一${unit}琴谱`} title={`上一${unit}（←）`} disabled={previous === null} onClick={() => { if (previous !== null) onChange(previous) }}><ChevronLeft className="h-4 w-4" /></Button>
-    <span aria-live="polite" className="min-w-24 text-center text-xs tabular-nums">第 {range} / {count} 页</span>
-    <Button variant="outline" size="icon" aria-label={`下一${unit}琴谱`} title={`下一${unit}（→）`} disabled={next === null} onClick={() => { if (next !== null) onChange(next) }}><ChevronRight className="h-4 w-4" /></Button>
+  return <div ref={container} role="group" aria-label="琴谱翻页" className="pointer-events-none absolute inset-0 z-40">
+    <Button variant="outline" size="icon" className="pointer-events-auto absolute left-1 top-1/2 -translate-y-1/2 rounded-full shadow-sm" aria-label={`上一${unit}琴谱`} title={`上一${unit}（←）`} disabled={previous === null} onClick={() => { if (previous !== null) onChange(previous) }}><ChevronLeft className="h-4 w-4" /></Button>
+    <span aria-live="polite" className="absolute bottom-6 right-2 rounded-full bg-background/90 px-2 py-1 text-xs tabular-nums">第 {range} / {count} 页</span>
+    <Button variant="outline" size="icon" className="pointer-events-auto absolute right-1 top-1/2 -translate-y-1/2 rounded-full shadow-sm" aria-label={`下一${unit}琴谱`} title={`下一${unit}（→）`} disabled={next === null} onClick={() => { if (next !== null) onChange(next) }}><ChevronRight className="h-4 w-4" /></Button>
   </div>
 }

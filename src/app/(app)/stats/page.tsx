@@ -5,7 +5,7 @@ import { useRequireUser } from '@/lib/user-context'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { errorMessage, teachingApi } from '@/components/teaching/api'
+import { errorMessage, jsonBody, teachingApi } from '@/components/teaching/api'
 import {
   BarChart,
   Bar,
@@ -21,6 +21,8 @@ import { Clock, Users, Activity, TrendingUp, Crown, Medal, Award } from 'lucide-
 
 interface StatsData {
   scope: 'personal' | 'class'
+  publicBoard: { available: boolean; shared: boolean; ranking: { nickname: string; seconds: number }[] } | null
+  visits: Record<'assistant' | 'map', { students: number; visits: number }> | null
   classes: string[]
   dateRange: { from: string; to: string }
   overview: {
@@ -54,6 +56,7 @@ export default function StatsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
+  const [savingShare, setSavingShare] = useState(false)
   const isTeacher = user?.role === 'teacher'
 
   useEffect(() => {
@@ -70,6 +73,16 @@ export default function StatsPage() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [user, period, className, retry])
+
+  async function changeSharing(share: boolean) {
+    setSavingShare(true)
+    try {
+      await teachingApi('/api/stats', { method: 'PATCH', ...jsonBody({ share }) })
+      setData(null)
+      setRetry(value => value + 1)
+    } catch (cause) { setError(errorMessage(cause)) }
+    finally { setSavingShare(false) }
+  }
 
   if (!user) return null
 
@@ -100,6 +113,18 @@ export default function StatsPage() {
       {error && <div role="alert" className="rounded-xl border border-destructive/40 bg-card p-6"><p className="text-sm text-destructive">{error}</p><Button variant="outline" className="mt-4" onClick={() => setRetry((value) => value + 1)}>重新加载</Button></div>}
 
       {!error && <>
+      {isTeacher && data?.visits && <div className="grid gap-4 sm:grid-cols-2">
+        {(['assistant','map'] as const).map(kind => <section key={kind} className="rounded-xl border border-border bg-card p-5">
+          <h2 className="font-serif text-lg">{kind === 'assistant' ? 'AI 助教对话' : '音乐史地图访问'}</h2>
+          <p className="mt-2 text-primary">{data.visits![kind].students} 人 · {data.visits![kind].visits} 人次</p>
+        </section>)}
+      </div>}
+      {data?.publicBoard && <section className="rounded-xl border border-border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-serif text-lg">班内公开练琴排名</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{data.publicBoard.available ? '自愿公开后，可与本班已公开的同学互看昵称和练琴时长。随时可以撤回。' : '加入教学班后可以选择公开。'}</p></div>
+          <Button variant="outline" disabled={savingShare || !data.publicBoard.available} onClick={() => void changeSharing(!data.publicBoard!.shared)}>{data.publicBoard.shared ? '撤回公开' : '自愿公开并查看'}</Button></div>
+        {data.publicBoard.shared && <ol className="mt-4 space-y-2">{data.publicBoard.ranking.map((row, i) => <li key={i} className="flex items-center gap-3"><span className="tabular-nums text-muted-foreground">{i + 1}</span><span className="flex-1">{row.nickname}</span><span className="text-primary">{fmtHours(row.seconds)}</span></li>)}</ol>}
+      </section>}
       {/* 总览卡 */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {(isTeacher ? [

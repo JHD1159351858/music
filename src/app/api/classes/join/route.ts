@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const classroom = await supabase.from('classes').select('id,name').eq('join_code', code).maybeSingle()
     dbCheck(classroom.error)
     if (!classroom.data) throw new ApiError('班级代码不存在，请向教师确认', 404)
-    const updated = await supabase.from('profiles').update({ class_name: classroom.data.name }).eq('id', user.id).eq('role', 'student').select('id').maybeSingle()
+    const updated = await supabase.from('profiles').update({ class_name: classroom.data.name, ...(user.class_name !== classroom.data.name ? { ranking_class_id: null } : {}) }).eq('id', user.id).eq('role', 'student').select('id').maybeSingle()
     dbCheck(updated.error)
     if (!updated.data) throw new ApiError('登录身份已失效，请重新登录', 401)
     return NextResponse.json({ class: classroom.data })

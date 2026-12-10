@@ -11,9 +11,14 @@ type UpsertOptions = { onConflict?: string; ignoreDuplicates?: boolean }
 type Filter = { sql: string; values: SQLInputValue[] }
 type Relation = { table: string; local: string; foreign: string; many?: boolean }
 
-const tables = new Set(['profiles', 'classes', 'auth_identities', 'scores', 'practice_records', 'posts', 'comments', 'post_likes', 'score_genres', 'practice_list', 'semester_goals', 'tasks', 'task_score_assignments', 'submissions', 'lesson_marks', 'course_knowledge', 'map_musicians', 'score_analyses'])
+const tables = new Set(['profiles', 'classes', 'auth_identities', 'scores', 'practice_records', 'posts', 'comments', 'post_likes', 'score_genres', 'practice_list', 'semester_goals', 'tasks', 'task_score_assignments', 'submissions', 'lesson_marks', 'course_knowledge', 'map_musicians', 'map_locations', 'score_analyses'])
+tables.add('score_folders')
+tables.add('score_strokes')
+tables.add('student_visits')
 const booleanColumns = new Set(['published', 'ask_teacher', 'marked_for_lesson', 'closed'])
+booleanColumns.add('free_choice')
 const jsonColumns = new Set(['target_classes', 'target_student_ids', 'requirements', 'keywords', 'pages', 'details', 'sources', 'result'])
+jsonColumns.add('points')
 const relations: Record<string, Record<string, Relation>> = {
   scores: { score_genres: { table: 'score_genres', local: 'genre_id', foreign: 'id' } },
   practice_list: { scores: { table: 'scores', local: 'score_id', foreign: 'id' } },
@@ -37,6 +42,12 @@ CREATE TABLE IF NOT EXISTS profiles (
   id TEXT PRIMARY KEY, nickname TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('teacher','student')),
   class_name TEXT, ${createdAt}
 );
+CREATE TABLE IF NOT EXISTS student_visits (
+  id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK(kind IN ('assistant','map')), visit_key TEXT NOT NULL, visit_date TEXT NOT NULL,
+  UNIQUE(user_id,kind,visit_key)
+);
+CREATE INDEX IF NOT EXISTS student_visits_date_idx ON student_visits(visit_date);
 CREATE TABLE IF NOT EXISTS auth_identities (
   id TEXT PRIMARY KEY, details TEXT NOT NULL CHECK(json_valid(details))
 );
@@ -60,6 +71,16 @@ CREATE TABLE IF NOT EXISTS scores (
   owner_id TEXT REFERENCES profiles(id) ON DELETE CASCADE,
   target_classes TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(target_classes)), ${createdAt}
 );
+CREATE TABLE IF NOT EXISTS score_folders (
+  id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 80), UNIQUE(owner_id,name)
+);
+CREATE TABLE IF NOT EXISTS score_strokes (
+  id TEXT PRIMARY KEY, score_id TEXT NOT NULL REFERENCES scores(id) ON DELETE CASCADE,
+  page_key TEXT NOT NULL, tool TEXT NOT NULL CHECK(tool IN ('marker','highlighter')),
+  points TEXT NOT NULL CHECK(json_valid(points))
+);
+CREATE INDEX IF NOT EXISTS score_strokes_page_idx ON score_strokes(score_id,page_key);
 CREATE TABLE IF NOT EXISTS practice_records (
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
   score_id TEXT REFERENCES scores(id) ON DELETE SET NULL, piece_title TEXT NOT NULL,
@@ -91,6 +112,12 @@ CREATE TABLE IF NOT EXISTS course_knowledge (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL,
   keywords TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(keywords)), source_url TEXT,
   teacher_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, ${createdAt}
+);
+CREATE TABLE IF NOT EXISTS map_locations (
+  id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classes(id) ON DELETE CASCADE,
+  musician_id TEXT NOT NULL, label TEXT NOT NULL,
+  x REAL NOT NULL CHECK(x BETWEEN 0 AND 100), y REAL NOT NULL CHECK(y BETWEEN 0 AND 100),
+  UNIQUE(class_id, musician_id)
 );
 CREATE TABLE IF NOT EXISTS map_musicians (
   id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 160),
@@ -160,6 +187,7 @@ function openDatabase(file: string): DatabaseSync {
     db.exec('BEGIN IMMEDIATE')
     db.exec(schema)
     const scoreColumns = db.prepare('PRAGMA table_info(scores)').all()
+    if (!scoreColumns.some(column => column.name === 'folder_name')) db.exec('ALTER TABLE scores ADD COLUMN folder_name TEXT')
     if (!scoreColumns.some(column => column.name === 'cover_file_id')) db.exec('ALTER TABLE scores ADD COLUMN cover_file_id TEXT')
     if (!scoreColumns.some(column => column.name === 'score_type')) db.exec('ALTER TABLE scores ADD COLUMN score_type TEXT')
     if (!scoreColumns.some(column => column.name === 'period')) db.exec('ALTER TABLE scores ADD COLUMN period TEXT')
@@ -168,6 +196,14 @@ function openDatabase(file: string): DatabaseSync {
     if (!scoreColumns.some(column => column.name === 'pages')) db.exec("ALTER TABLE scores ADD COLUMN pages TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(pages))")
     const mapMusicianColumns = db.prepare('PRAGMA table_info(map_musicians)').all()
     if (!mapMusicianColumns.some(column => column.name === 'map_revision')) db.exec('ALTER TABLE map_musicians ADD COLUMN map_revision TEXT')
+    const taskColumns = db.prepare('PRAGMA table_info(tasks)').all()
+    if (!taskColumns.some(column => column.name === 'free_choice')) db.exec('ALTER TABLE tasks ADD COLUMN free_choice INTEGER NOT NULL DEFAULT 0 CHECK(free_choice IN (0,1))')
+    if (!taskColumns.some(column => column.name === 'practice_minutes')) db.exec('ALTER TABLE tasks ADD COLUMN practice_minutes INTEGER CHECK(practice_minutes > 0)')
+    const practiceColumns = db.prepare('PRAGMA table_info(practice_records)').all()
+    if (!practiceColumns.some(column => column.name === 'task_id')) db.exec('ALTER TABLE practice_records ADD COLUMN task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL')
+    db.exec('CREATE INDEX IF NOT EXISTS practice_task_student_idx ON practice_records(task_id,user_id)')
+    const profileColumns = db.prepare('PRAGMA table_info(profiles)').all()
+    if (!profileColumns.some(column => column.name === 'ranking_class_id')) db.exec('ALTER TABLE profiles ADD COLUMN ranking_class_id TEXT REFERENCES classes(id) ON DELETE SET NULL')
     const postColumns = db.prepare('PRAGMA table_info(posts)').all()
     if (!postColumns.some(column => column.name === 'recipient_teacher_id')) db.exec('ALTER TABLE posts ADD COLUMN recipient_teacher_id TEXT REFERENCES profiles(id) ON DELETE RESTRICT')
     const seed = db.prepare('INSERT INTO profiles (id,nickname,role) VALUES (?,?,?) ON CONFLICT(id) DO NOTHING')

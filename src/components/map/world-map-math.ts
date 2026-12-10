@@ -1,4 +1,4 @@
-import { WESTERN_MAP_REVISION, type MapMusician } from '@/lib/map-musician-types'
+import { WESTERN_FULL_MAP_REVISION, WESTERN_MAP_REVISION, type MapMusician } from '@/lib/map-musician-types'
 import type { MapPoint, MapSize } from './map-viewport-math'
 
 export type WesternRegion = 'europe' | 'americas' | 'world'
@@ -38,13 +38,21 @@ export function westernRegionPointToWorld(point: MapPoint, region: WesternRegion
 }
 
 export type PlacedMusician = MapMusician & MapPoint
-export type PortraitMarker = PlacedMusician & { countryGroup?: { id: string; name: string; count: number } }
+export interface PortraitCluster { id: string; name: string; members: MapMusician[] }
+export type PortraitMarker = PlacedMusician & { cluster?: PortraitCluster }
 
 export function hasMapPosition(person: MapMusician): person is PlacedMusician {
   return Number.isFinite(person.x) && Number.isFinite(person.y)
 }
 
+// Country polygons and older teacher pins use a 242-degree longitude range.
+export const westernLongitudeFraction = (bounds.world.east - bounds.world.west) / 360
+
 export function westernMapPoint(person: MapMusician, region: WesternRegion = 'world'): MapPoint | null {
+  if (person.map_revision === WESTERN_FULL_MAP_REVISION && hasMapPosition(person)) {
+    const { lon, lat } = unproject({ x: person.x / westernLongitudeFraction, y: person.y }, 'world')
+    return project(lon, lat, region)
+  }
   if (person.map_revision === WESTERN_MAP_REVISION && hasMapPosition(person)) {
     const { lon, lat } = unproject(person, 'world')
     return project(lon, lat, region)
@@ -61,11 +69,11 @@ export function westernMapPoint(person: MapMusician, region: WesternRegion = 'wo
 }
 
 export function westernRegionContains(person: MapMusician, region: WesternRegion): boolean {
-  return inFrame(westernMapPoint(person, region))
+  return inFrame(westernMapPoint(person, region), region)
 }
 
-function inFrame(point: MapPoint | null): point is MapPoint {
-  return point !== null && point.x >= 0 && point.x <= 100 && point.y >= 0 && point.y <= 100
+function inFrame(point: MapPoint | null, region: WesternRegion): point is MapPoint {
+  return point !== null && point.x >= 0 && point.x <= (region === 'world' ? 100 / westernLongitudeFraction : 100) && point.y >= 0 && point.y <= 100
 }
 
 function ringContainsPoint(ring: number[][], { x, y }: MapPoint): boolean {
@@ -83,67 +91,40 @@ export function countryContainsPoint(country: WesternCountry, point: MapPoint): 
     outer && ringContainsPoint(outer, point) && !holes.some(hole => ringContainsPoint(hole, point)))
 }
 
-// Keep the workbook wording in the profile. Match only explicit countries here;
-// parentage, historical regions and ambiguous city names are not modern countries.
-function almanacCountryNames(label: string) {
-  return label.split(/[／（）]/).map(part => part.trim()
-    .replace(/^(?:今|后移居|后居|后入|活跃于)/, '').replace(/(?:出生|活动|籍)$/, ''))
-}
-
-export function groupWesternMusicians(people: MapMusician[], region: WesternRegion, map: WesternMapData, world: WesternMapData) {
-  // The Europe and Americas map clips overlap, and include overseas territories.
-  // A national affiliation uses the country's main label in the full map.
-  const countryNames = new Map(world.countries.filter(country => {
-    const { lon, lat } = unproject(country.label, 'world')
-    return inFrame(project(lon, lat, region))
-  }).map(country => [country.name, country.id]))
+export function groupWesternMusicians(people: MapMusician[], region: WesternRegion, map: WesternMapData) {
   const portraits: PlacedMusician[] = []
   const pointCountries = new Map<string, string>()
   const byCountry = new Map<string, MapMusician[]>()
-  let count = 0
   for (const person of people) {
-    const ids = new Set<string>()
-    for (const name of almanacCountryNames(person.almanac?.country ?? '')) {
-      const id = countryNames.get(name)
-      if (id) ids.add(id)
-    }
     const point = westernMapPoint(person, region)
-    if (inFrame(point)) {
-      portraits.push({ ...person, ...point })
-      const country = map.countries.find(country => countryContainsPoint(country, point))
-      if (country) {
-        ids.add(country.id)
-        pointCountries.set(person.id, country.id)
-      }
-    }
-    for (const id of ids) {
-      const group = byCountry.get(id)
-      if (group) group.push(person)
-      else byCountry.set(id, [person])
-    }
-    if (ids.size || inFrame(point)) count++
+    if (!inFrame(point, region)) continue
+    portraits.push({ ...person, ...point })
+    const country = map.countries.find(country => countryContainsPoint(country, point))
+    if (!country) continue
+    pointCountries.set(person.id, country.id)
+    const members = byCountry.get(country.id) ?? []
+    members.push(person)
+    byCountry.set(country.id, members)
   }
-  return { portraits, pointCountries, byCountry, count }
+  return { portraits, pointCountries, byCountry, count: portraits.length }
 }
 
-export function westernPortraitMarkers(group: ReturnType<typeof groupWesternMusicians>, map: WesternMapData, selectedId: string | null, fitted: MapSize, zoom: number): PortraitMarker[] {
+export function clusterMapPortraits(people: PlacedMusician[], selectedId: string | null, fitted: MapSize, zoom: number, countries?: Map<string, string>): PortraitMarker[] {
   const markers: PortraitMarker[] = []
-  const ordered = [...group.portraits].sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId) ||
+  const ordered = [...people].sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId) ||
     Number(!!b.avatar) - Number(!!a.avatar) || (b.almanac?.importance.match(/★/g)?.length ?? 0) - (a.almanac?.importance.match(/★/g)?.length ?? 0))
   for (const person of ordered) {
-    // Keep separated cities visible. In a dense area, grouped people can still
-    // be selected individually; the selected person's actual pin is placed first.
-    if (ordered.length > 10 && group.pointCountries.has(person.id) && markers.some(other =>
-      Math.hypot((other.x - person.x) * fitted.width * zoom / 100, (other.y - person.y) * fitted.height * zoom / 100) < 45)) continue
-    markers.push(person)
-  }
-  const visible = new Set(markers.map(person => person.id))
-  for (const country of map.countries) {
-    const members = group.byCountry.get(country.id)?.filter(person =>
-      !visible.has(person.id) && (!group.pointCountries.has(person.id) || group.pointCountries.get(person.id) === country.id))
-    if (!members?.length) continue
-    const face = members.find(person => person.id === selectedId) ?? members.find(person => person.avatar) ?? members[0]
-    markers.push({ ...face, ...country.label, countryGroup: { id: country.id, name: country.name, count: members.length } })
+    const near = markers.find(marker => {
+      const distance = Math.hypot((marker.x - person.x) * fitted.width * zoom / 100, (marker.y - person.y) * fitted.height * zoom / 100)
+      return distance < 1 || (ordered.length > 10 && distance < 36 &&
+        countries?.has(person.id) && countries.get(marker.id) === countries.get(person.id))
+    })
+    if (near) {
+      near.cluster ??= { id: near.id, name: (near.correctedLocation ?? near.locationLabel ?? near.name) + '附近', members: [{ ...near }] }
+      near.cluster.members.push(person)
+    } else {
+      markers.push({ ...person })
+    }
   }
   return markers
 }

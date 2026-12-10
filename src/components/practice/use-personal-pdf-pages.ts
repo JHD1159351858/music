@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist'
+import { isPdfPage } from '@/lib/score-strokes'
 import { getScorePages } from '@/lib/score-pages'
 import type { Score } from '@/lib/teaching-types'
 import { loadScorePdfTask, readScorePdfPage } from './score-pdf'
@@ -9,8 +10,8 @@ import { getScoreSpread, type ScoreSpreadSize } from './score-viewport-math'
 
 // Keep only the current spread and its two neighbours for drag-to-turn.
 export function usePersonalPdfPages(score: Score | null, index: number, size: ScoreSpreadSize, attempt = 0) {
-  const [first] = score?.source === 'student' ? getScorePages(score) : []
-  const url = first?.file_type === 'application/pdf' ? first.image_url : null
+  const pages = score ? getScorePages(score) : []
+  const url = pages.length === 1 && isPdfPage(pages[0]) ? pages[0].image_url : null
   const [loaded, setLoaded] = useState<{ url: string; pdf: PDFDocumentProxy; cache: Map<number, string> } | null>(null)
   const [images, setImages] = useState<ReadonlyMap<number, string>>(new Map())
   const [failed, setFailed] = useState(false)
@@ -65,5 +66,5 @@ export function usePersonalPdfPages(score: Score | null, index: number, size: Sc
     void render().catch(() => { if (!controller.signal.aborted) setFailed(true) })
     return () => controller.abort()
   }, [loaded, url, failed, start, end, size])
-  return { active: Boolean(url) && !failed, count, images }
+  return { active: Boolean(url) && !failed, failed: Boolean(url) && failed, count, images }
 }
