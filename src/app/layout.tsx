@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { IframeSdkProvider } from '@/components/iframe-sdk-provider';
 import { UserProvider } from '@/lib/user-context';
 import { Toaster } from '@/components/ui/sonner';
+import { MusicProvider } from '@/components/home/daily-music';
 import { CourseAssistant } from '@/components/course-assistant';
 
 import './globals.css';
@@ -23,7 +24,7 @@ export default function RootLayout({
     <html lang="zh-CN" className="dark">
       <body className={`antialiased`}>
         <IframeSdkProvider>
-          <UserProvider>{children}<CourseAssistant /><Toaster /></UserProvider>
+          <UserProvider><MusicProvider>{children}<CourseAssistant /><Toaster /></MusicProvider></UserProvider>
         </IframeSdkProvider>
       </body>
     </html>

@@ -5,6 +5,12 @@ import path from 'node:path'
 import { afterEach, beforeEach, test } from 'node:test'
 import { AUTH_SESSION_COOKIE, signAuthToken } from './auth-session'
 import { createLocalDatabaseClient } from './local-database'
+import { PATCH as share } from '../app/api/stats/route'
+import { POST as mapVisit } from '../app/api/map-visits/route'
+import { recordVisit } from './student-activity'
+import { createSupabaseServer } from './supabase-server'
+import { NextRequest } from 'next/server'
+import { proxy } from '../proxy'
 import { GET as stats } from '../app/api/stats/route'
 
 const teacher = 't0000000-0000-0000-0000-000000000001'
@@ -16,6 +22,8 @@ let directory: string
 
 interface StatsResponse {
   scope: 'personal' | 'class'
+  publicBoard: { shared: boolean; ranking: { nickname: string; seconds: number }[] }
+  visits: { map: { students: number; visits: number }; assistant: { students: number; visits: number } }
   dateRange: { from: string; to: string }
   classes: string[]
   overview: { totalSeconds: number; avgSeconds: number; activeStudents: number; participationRate: number; totalSessions: number; studentCount: number; practiceDays: number; avgSessionSeconds: number }
@@ -118,4 +126,52 @@ test('statistics read every record beyond the database default page size', async
   const data = await readStats(student)
   assert.equal(data.overview.totalSessions, 1005)
   assert.equal(data.overview.totalSeconds, 10050)
+})
+
+async function studentPost(id: string, body: object) {
+  const token = await signAuthToken({ kind: 'session', userId: id, role: 'student', expiresAt: Date.now() + 60_000 })
+  return new Request('http://localhost/api/stats', { method: 'POST', headers: { cookie: `${AUTH_SESSION_COOKIE}=${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+}
+
+test('class board requires active consent in the current registered class; teachers still see everyone', async () => {
+  const db = createLocalDatabaseClient()
+  await seedRecords()
+  for (const [id,name,join_code] of [['one','钢琴一班','ABCDEFGH'],['two','钢琴二班','ABCDEFGJ']]) {
+    assert.equal((await db.from('classes').insert({ id, name, join_code, teacher_id: teacher })).error,null)
+  }
+  assert.deepEqual((await readStats(student)).publicBoard.ranking, [])
+  for (const id of [student,otherStudent,'inactive-student']) assert.equal((await share(await studentPost(id,{ share:true }))).status,200)
+  const board = (await readStats(student,'class_name=钢琴二班')).publicBoard
+  assert.equal(board.shared,true)
+  assert.deepEqual(board.ranking.map(row=>row.nickname).sort(),['抚琴听雨','尚未练习'].sort())
+  assert.deepEqual(Object.keys(board.ranking[0]).sort(), ['nickname','seconds'])
+  assert.equal((await share(await studentPost(student,{share:false}))).status,200)
+  assert.deepEqual((await readStats(student)).publicBoard.ranking,[])
+  assert.deepEqual((await readStats('inactive-student')).publicBoard.ranking.map(row=>row.nickname),['尚未练习'])
+  assert.equal((await readStats(teacher)).ranking.length,3)
+})
+
+test('visits count distinct students and actual entries; a repeated key only counts once', async () => {
+  const db = createSupabaseServer()
+  const key = crypto.randomUUID()
+  for (const id of [student,student,otherStudent]) assert.equal((await mapVisit(await studentPost(id,{key}))).status,204)
+  assert.equal((await mapVisit(await studentPost(student,{key:crypto.randomUUID()}))).status,204)
+  for (const id of [student,student]) await recordVisit(db,id,'assistant',key)
+  const totals = (await readStats(teacher)).visits
+  assert.deepEqual(totals.map,{ students:2,visits:3 })
+  assert.deepEqual(totals.assistant,{ students:1,visits:1 })
+  assert.equal((await readStats(student)).visits,null)
+})
+
+test('teachers can reach classroom statistics from the teacher portal and the legacy link', async () => {
+  const token = await signAuthToken({ kind: 'session', userId: teacher, role: 'teacher', expiresAt: Date.now() + 60_000 })
+  const headers = { cookie: `${AUTH_SESSION_COOKIE}=${token}` }
+  const legacy = await proxy(new NextRequest('http://localhost/stats?period=month', { headers }))
+  assert.equal(new URL(legacy.headers.get('location')!).pathname, '/teacher/stats')
+  assert.equal(new URL(legacy.headers.get('location')!).search, '?period=month')
+  const portal = await proxy(new NextRequest('http://localhost/teacher/stats', { headers }))
+  assert.equal(portal.headers.get('x-middleware-next'), '1')
+  const studentToken = await signAuthToken({ kind: 'session', userId: student, role: 'student', expiresAt: Date.now() + 60_000 })
+  const denied = await proxy(new NextRequest('http://localhost/teacher/stats', { headers: { cookie: `${AUTH_SESSION_COOKIE}=${studentToken}` } }))
+  assert.equal(new URL(denied.headers.get('location')!).pathname, '/practice')
 })

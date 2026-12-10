@@ -4,7 +4,8 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import Image from 'next/image'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Send, Sparkles, Loader2 } from 'lucide-react'
+import { useAssistantVoice } from '@/components/use-assistant-voice'
+import { Send, Sparkles, Loader2, Volume2, VolumeX } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { explanationHighlightsSchema, explanationResourcesSchema, type ExplanationResource } from '@/lib/score-explanation'
 
@@ -19,27 +20,33 @@ interface ChatPanelProps {
     { kind: 'score-intro'; historyId: string }
   /** 自动发送的开场指令（传入即自动触发一条助手消息） */
   autoPrompt?: string
+  onOpeningResources?: (items: ExplanationResource[]) => void
+  visible?: boolean
   hideAutoPrompt?: boolean
   placeholder?: string
   className?: string
 }
 
 /** 通用流式对话面板：后端 SSE，前端逐块渲染 */
-export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeholder, className }: ChatPanelProps) {
+export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, visible = true, placeholder, className, onOpeningResources }: ChatPanelProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState('')
   const [streaming, setStreaming] = useState(false)
   const [sources, setSources] = useState<{ title: string; url: string | null }[]>([])
   const [resources, setResources] = useState<ExplanationResource[]>([])
+  const [recommendations, setRecommendations] = useState<Record<number, ExplanationResource[]>>({})
   const [highlights, setHighlights] = useState<string[]>([])
   const [streamError, setStreamError] = useState('')
   const messagesRef = useRef<HTMLDivElement>(null)
+  const conversation = useRef<string | null>(null)
+  const voice = useAssistantVoice(visible)
   const autoFired = useRef(false)
   // 用 ref 追踪 context 引用，避免对象字面量导致的重复触发
   const contextRef = useRef(context)
   contextRef.current = context
 
-  const send = async (text: string, history: ChatMessage[]) => {
+  const send = async (text: string, history: ChatMessage[], automatic = false) => {
+    if (!automatic) conversation.current ??= crypto.randomUUID()
     const nextHistory: ChatMessage[] = [...history, { role: 'user', content: text }]
     setMessages([...nextHistory, { role: 'assistant', content: '' }])
     setStreaming(true)
@@ -51,6 +58,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           messages: nextHistory,
+          conversationId: automatic ? undefined : conversation.current,
           context: contextRef.current,
         }),
       })
@@ -59,6 +67,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
       const decoder = new TextDecoder()
       let buffer = ''
       let acc = ''
+      let failed = false
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
@@ -74,6 +83,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
             const json: unknown = JSON.parse(payload)
             if (!json || typeof json !== 'object') continue
             if ('error' in json && typeof json.error === 'string') {
+              failed = true
               setStreamError(json.error)
               if (!acc) {
                 acc = json.error
@@ -85,7 +95,11 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
             }
             if (contextRef.current?.kind === 'score-intro' && 'resources' in json) {
               const checked = explanationResourcesSchema.safeParse(json.resources)
-              if (checked.success) setResources(checked.data)
+              if (checked.success) { setResources(checked.data); onOpeningResources?.(checked.data) }
+            }
+            if ('recommendations' in json) {
+              const checked = explanationResourcesSchema.safeParse(json.recommendations)
+              if (checked.success) setRecommendations(current => ({ ...current, [nextHistory.length]: checked.data }))
             }
             if (contextRef.current?.kind === 'score-intro' && 'highlights' in json) {
               const checked = explanationHighlightsSchema.safeParse(json.highlights)
@@ -104,6 +118,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
           }
         }
       }
+      if (!failed && !automatic) voice.speak(acc)
       return acc
     } catch {
       setMessages((m) => {
@@ -121,7 +136,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
   useEffect(() => {
     if (autoPrompt && !autoFired.current) {
       autoFired.current = true
-      send(autoPrompt, [])
+      send(autoPrompt, [], true)
     }
   }, [autoPrompt])
 
@@ -137,6 +152,7 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
       <div className="flex items-center gap-2 border-b border-border px-4 py-3 text-sm font-medium text-foreground">
         <Sparkles className="h-4 w-4 text-primary" />
         知音 · 智能讲解
+        {voice.available && <button type="button" className="ml-auto flex items-center gap-1 rounded px-2 py-1 text-primary" aria-pressed={voice.enabled} onClick={voice.toggle}>{voice.enabled ? <Volume2 size={17} /> : <VolumeX size={17} />}{voice.enabled ? '朗读开启' : '朗读关闭'}</button>}
       </div>
       <div ref={messagesRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4">
         {messages.length === 0 && !streaming && (
@@ -165,6 +181,10 @@ export function ChatPanel({ context, autoPrompt, hideAutoPrompt = false, placeho
               ) : null)}
             </div>
           </div>
+          {recommendations[i]?.length > 0 && <section aria-label="推荐聆听" className="space-y-1 rounded-lg border border-border p-3 text-sm">
+            <h3 className="font-medium">推荐聆听</h3>
+            {recommendations[i].map(item => <a key={item.url} href={item.url} target="_blank" rel="noreferrer" className="block text-primary hover:underline">{item.title}</a>)}
+          </section>}
           {i === 1 && m.role === 'assistant' && resources.length > 0 && (
             <section className="space-y-3 rounded-lg border border-border bg-muted/30 p-3" aria-label="拓展资料">
               <h3 className="text-sm font-medium">拓展资料（{materials.length} 条）</h3>

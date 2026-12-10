@@ -23,6 +23,7 @@ export interface TeachingScore {
   file_id: string | null
   file_name: string | null
   file_type: string | null
+  folder_name?: string | null
   pages?: ScorePage[]
   cover_file_id?: string | null
   cover_url?: string | null
@@ -44,6 +45,9 @@ export interface PracticeTask {
   audience: 'all' | 'classes' | 'students'
   target_classes: string[]
   target_student_ids: string[]
+  free_choice?: boolean
+  practice_minutes?: number | null
+  practiced_seconds?: number
   score_mode: 'fixed' | 'random'
   score_id: string | null
   assigned_score_id?: string | null
@@ -86,13 +90,13 @@ export interface SemesterGoal {
   expected_percent?: number
   student_progress?: { id: string; nickname: string; class_name: string | null; completed_seconds: number; progress_percent: number; expected_percent: number }[]
 }
-export interface TaskDetail { task: PracticeTask; submissions: TaskSubmission[]; students: TeachingProfile[] }
+export interface TaskDetail { progress?: Record<string, number>; task: PracticeTask; submissions: TaskSubmission[]; students: TeachingProfile[] }
 export type Score = TeachingScore
 export type Genre = ScoreGenre
 export type Profile = TeachingProfile
 export interface PracticeRecord {
   id: string; user_id: string; score_id: string | null; piece_title: string; source: string
-  practice_date: string; started_at: string; duration_seconds: number; pause_count: number
+  task_id?: string | null; practice_date: string; started_at: string; duration_seconds: number; pause_count: number
   audio_url: string | null; audio_file_id: string | null; created_at: string
   profiles?: { nickname: string }
 }

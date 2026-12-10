@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { MapMusician } from '@/lib/map-musician-types'
 import { EUROPE_COMPOSERS } from '@/lib/composers'
-import { westernMapPoint, westernRegionPointToWorld, westernRegionContains, countryContainsPoint, groupWesternMusicians, westernPortraitMarkers, type WesternCountry, type WesternMapData, type WesternRegion } from './world-map-math'
+import { westernMapPoint, westernRegionPointToWorld, westernRegionContains, countryContainsPoint, groupWesternMusicians, clusterMapPortraits, type WesternCountry, type WesternMapData, type WesternRegion } from './world-map-math'
 
 test('western geography matches the bounds of the Natural Earth country maps', () => {
   assert.deepEqual(westernMapPoint({ longitude: -180, latitude: 84 } as MapMusician), { x: 0, y: 0 })
@@ -60,46 +60,29 @@ test('actual Natural Earth boundaries contain the builtin composers in the expec
   }
 })
 
-test('yearbook regions group explicit affiliations without assigning city coordinates or ancestry', () => {
+test('birthplace controls country membership and unknown birthplaces stay unplaced', () => {
   const { regions } = JSON.parse(readFileSync('public/maps/western-countries.json', 'utf8')) as { regions: Record<WesternRegion, WesternMapData> }
-  const people = ['法国出生／美国', '波希米亚（今捷克）', '美国（俄裔）', '俄国（父法国人、母立陶宛人）', '弗莱芒／德意志'].map((country, index) =>
-    ({ id: String(index), almanac: { country } }) as MapMusician)
-  const europe = groupWesternMusicians(people, 'europe', regions.europe, regions.world)
-  const americas = groupWesternMusicians(people, 'americas', regions.americas, regions.world)
-  assert.equal(europe.portraits.length, 0)
-  assert.equal(americas.portraits.length, 0)
-  assert.equal(europe.count, 2)
+  const people = [
+    { id: 'paris', longitude: 2.35, latitude: 48.86, almanac: { country: '法国出生／美国' } },
+    { id: 'unknown', almanac: { country: '法国' } },
+  ] as MapMusician[]
+  const europe = groupWesternMusicians(people, 'europe', regions.europe)
+  const americas = groupWesternMusicians(people, 'americas', regions.americas)
   assert.deepEqual(europe.byCountry.get('FRA'), [people[0]])
-  assert.deepEqual(europe.byCountry.get('CZE'), [people[1]])
-  assert.equal(americas.count, 2)
-  assert.deepEqual(americas.byCountry.get('USA'), [people[0], people[2]])
-  assert.equal(americas.byCountry.has('FRA'), false)
-  assert.equal(westernMapPoint(people[3]), null)
-  assert.equal(westernRegionContains(people[4], 'europe'), false)
+  assert.equal(americas.count, 0)
+  assert.equal(europe.count, 1)
+  assert.equal(europe.portraits[0].id, 'paris')
 })
 
-test('country markers show an available portrait or the selected member without creating a city location', () => {
-  const { regions } = JSON.parse(readFileSync('public/maps/western-countries.json', 'utf8')) as { regions: Record<WesternRegion, WesternMapData> }
-  const people = [false, true].map((photo, index) =>
-    ({ id: String(index), avatar: photo ? '/portrait.webp' : '', almanac: { country: '法国' } }) as MapMusician)
-  const group = groupWesternMusicians(people, 'europe', regions.europe, regions.world)
-  const markers = westernPortraitMarkers(group, regions.europe, null, { width: 800, height: 500 }, 1)
-  assert.equal(markers.length, 1)
-  assert.equal(markers[0].avatar, '/portrait.webp')
-  assert.deepEqual(markers[0].countryGroup, { id: 'FRA', name: '法国', count: 2 })
-  assert.equal(group.portraits.length, 0)
-  assert.equal(westernPortraitMarkers(group, regions.europe, '0', { width: 800, height: 500 }, 1)[0].id, '0')
-  assert.equal(people[0].x, undefined)
-})
-
-test('crowded city portraits keep the selected musician at the real point', () => {
+test('a numbered anchor lists exactly its nearby musicians and retains the selected birthplace', () => {
   const { regions } = JSON.parse(readFileSync('public/maps/western-countries.json', 'utf8')) as { regions: Record<WesternRegion, WesternMapData> }
   const people = Array.from({ length: 12 }, (_, index) => ({ id: String(index), longitude: 2.35, latitude: 48.86 }) as MapMusician)
-  const group = groupWesternMusicians(people, 'europe', regions.europe, regions.world)
-  const markers = westernPortraitMarkers(group, regions.europe, '10', { width: 800, height: 500 }, 1)
+  people.push({ id: 'lyon', longitude: 4.83, latitude: 45.76 } as MapMusician)
+  const group = groupWesternMusicians(people, 'europe', regions.europe)
+  const markers = clusterMapPortraits(group.portraits, '10', { width: 800, height: 500 }, 2, group.pointCountries)
   assert.equal(markers.length, 2)
   assert.equal(markers[0].id, '10')
-  assert.equal(markers[0].countryGroup, undefined)
   assert.equal(markers[0].x, westernMapPoint(people[10], 'europe')?.x)
-  assert.deepEqual(markers[1].countryGroup, { id: 'FRA', name: '法国', count: 11 })
+  assert.deepEqual(new Set(markers[0].cluster?.members.map(member => member.id)), new Set(people.slice(0, 12).map(member => member.id)))
+  assert.equal(markers[1].id, 'lyon')
 })

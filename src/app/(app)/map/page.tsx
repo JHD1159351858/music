@@ -1,5 +1,6 @@
 'use client'
 
+import { ComposerPerformances } from '@/components/performance-links'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useRequireUser } from '@/lib/user-context'
@@ -7,10 +8,11 @@ import { ChatPanel } from '@/components/chat-panel'
 import { Button } from '@/components/ui/button'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { MusicWorldViewport } from '@/components/map/music-world-viewport'
-import { AlmanacDetails, WesternMusicianDirectory } from '@/components/map/western-musician-directory'
+import { AlmanacDetails, MusicianDirectory } from '@/components/map/western-musician-directory'
+import { MapLocationEditor } from '@/components/map/map-location-editor'
 import { MapMusicianEditor, type MapMusicianDraft } from '@/components/map/map-musician-editor'
 import type { MapPoint } from '@/components/map/map-viewport-math'
-import { CHINA_MAP_REVISION, WESTERN_MAP_REVISION, type MapKind, type MapMusician, type MapRevision } from '@/lib/map-musician-types'
+import { CHINA_MAP_REVISION, WESTERN_FULL_MAP_REVISION, type MapKind, type MapMusician, type MapRevision } from '@/lib/map-musician-types'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
 import {
@@ -19,7 +21,7 @@ import {
 } from '@/lib/composers'
 import { Landmark, Globe2, Info, ExternalLink, BookOpen, Sparkles, ArrowLeft, Plus, MapPin, Pencil, Trash2, Loader2 } from 'lucide-react'
 
-interface Placement { musician: MapMusician | null; draft?: MapMusicianDraft }
+interface Placement { musician: MapMusician | null; draft?: MapMusicianDraft; correction?: boolean }
 interface Editor extends Placement { point: MapPoint; pointRevision: MapRevision | null }
 
 async function responseJson<T>(response: Response): Promise<T> {
@@ -43,21 +45,41 @@ export default function MusicMapPage() {
   const [deleteTarget, setDeleteTarget] = useState<MapMusician | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const visit = useRef<{ userId: string; key: string } | null>(null)
+  useEffect(() => {
+    if (user?.role !== 'student' || visit.current?.userId === user.id) return
+    visit.current = { userId: user.id, key: crypto.randomUUID() }
+    void fetch('/api/map-visits', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: visit.current.key }) }).catch(() => {})
+  }, [user?.id, user?.role])
   const deleteBusy = useRef(false)
+  const [classes, setClasses] = useState<{ id: string; name: string }[]>([])
+  const [classId, setClassId] = useState('')
   const userId = user?.id
+  const role = user?.role
+  const studentClass = user?.class_name
+
+  useEffect(() => {
+    if (!userId || role !== 'teacher') return
+    const controller = new AbortController()
+    fetch('/api/classes', { signal: controller.signal })
+      .then(responseJson<{ id: string; name: string }[]>)
+      .then(setClasses)
+      .catch(() => { if (!controller.signal.aborted) toast.error('读取授课班级失败，请刷新重试') })
+    return () => controller.abort()
+  }, [userId, role])
 
   useEffect(() => {
     if (!userId) return
     const controller = new AbortController()
     setLoading(true)
     setLoadError('')
-    fetch('/api/map-musicians', { signal: controller.signal })
+    fetch('/api/map-musicians' + (role === 'teacher' && classId ? '?class_id=' + encodeURIComponent(classId) : ''), { signal: controller.signal })
       .then(responseJson<MapMusician[]>)
       .then(setMusicians)
       .catch((failure: unknown) => { if (!controller.signal.aborted) setLoadError(failure instanceof Error ? failure.message : '读取音乐家失败，请重试') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [userId, reload])
+  }, [userId, role, studentClass, classId, reload])
 
   const eras = map === 'china' ? CHINA_ERAS : EUROPE_ERAS
   const composers = useMemo(() => musicians.filter(item => item.map_kind === map), [musicians, map])
@@ -122,6 +144,11 @@ export default function MusicMapPage() {
           <p className="mt-1 text-sm text-muted-foreground">沿时间线点亮作曲家，在地图上阅读他们的故事</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
+        {user.role === 'teacher' && <label className="flex items-center gap-2 text-sm text-muted-foreground">教学班地图
+          <select value={classId} disabled={!!placement || !!editor} onChange={event => { setClassId(event.target.value); setActiveId(null); setLoading(true) }} className="rounded-md border border-border bg-card px-2 py-1.5 text-foreground">
+            <option value="">标准地图</option>{classes.map(room => <option key={room.id} value={room.id}>{room.name}</option>)}
+          </select>
+        </label>}
         {user.role === 'teacher' && <Button onClick={() => { setPlacement({ musician: null }); setShowChat(false) }} disabled={loading || !!loadError || !!placement}><Plus />添加音乐家</Button>}
         <div className="flex rounded-lg border border-border bg-card p-1" aria-label="地图区域">
           {(
@@ -172,14 +199,14 @@ export default function MusicMapPage() {
         ))}
       </nav>
 
-      {map === 'europe' && !placement && !loading && !loadError && <WesternMusicianDirectory key={era} people={composers} era={era} selectedId={activeId}
+      {!placement && !loading && !loadError && <MusicianDirectory region={map === 'china' ? '中国' : '西方'} key={map + era} people={composers} era={era} selectedId={activeId}
         onSelect={person => { setEra(person.era); selectMusician(person.id) }} />}
 
       <section aria-label="音乐史地图与人物资料" className="overflow-hidden rounded-xl border border-border bg-card">
         <ResizablePanelGroup orientation="horizontal" className={cn('!block !h-auto lg:!flex', map === 'china' ? 'lg:!h-[clamp(34rem,65dvh,49rem)]' : 'lg:!h-[clamp(36rem,calc(100dvh-18rem),60rem)]')}>
           <ResizablePanel id="music-history-map" defaultSize="66.67%" minSize="30%" className="lg:h-full">
           <div role="region" aria-label={map === 'china' ? '中国音乐史地图' : '西方音乐史地图'} className="min-w-0 lg:h-full">
-            {placement ? <MusicWorldViewport key="placement" mapKind={map} era={currentEra?.label} people={[]} selectedId={null} onSelect={selectMusician} selectingPoint onSelectPoint={point => { setEditor({ ...placement, point, pointRevision: map === 'china' ? CHINA_MAP_REVISION : WESTERN_MAP_REVISION }); setPlacement(null) }} /> : <MusicWorldViewport mapKind={map} era={currentEra?.label} people={composers.filter(person => litIds.has(person.id))} selectedId={activeId} onSelect={selectMusician} />}
+            {placement ? <MusicWorldViewport key="placement" mapKind={map} era={currentEra?.label} people={[]} selectedId={null} onSelect={selectMusician} selectingPoint onSelectPoint={point => { setEditor({ ...placement, point, pointRevision: map === 'china' ? CHINA_MAP_REVISION : WESTERN_FULL_MAP_REVISION }); setPlacement(null) }} /> : <MusicWorldViewport mapKind={map} era={currentEra?.label} people={composers.filter(person => litIds.has(person.id))} selectedId={activeId} onSelect={selectMusician} />}
           </div>
           </ResizablePanel>
 
@@ -195,11 +222,17 @@ export default function MusicMapPage() {
                     <h2 className="break-words font-serif text-xl font-semibold text-foreground">{active.name}</h2>
                     <p className="mt-1 text-xs text-muted-foreground">{active.years}</p>
                     {active.region !== active.almanac?.country && <p className="mt-1 break-words text-xs leading-relaxed text-muted-foreground">{active.region}</p>}
-                    {(active.locationKind || active.origin === 'custom') && <p className="mt-1 inline-flex items-center gap-1 break-words text-xs leading-relaxed text-primary"><MapPin className="size-3 shrink-0" />{active.locationKind === 'birthplace' ? '出生地' : active.locationKind === 'associated' ? '传说关联地' : '教师选定地点'}：{active.locationLabel ?? active.region}</p>}
+                    {(active.locationKind || active.origin === 'custom') && <p className="mt-1 inline-flex items-center gap-1 break-words text-xs leading-relaxed text-primary"><MapPin className="size-3 shrink-0" />{active.locationKind === 'birthplace' ? '出生地' : active.locationKind === 'associated' ? '地图关联地' : '教师选定地点'}：{active.locationLabel ?? active.region}</p>}
                   </div>
                 </div>
 
-                {canManage && <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!!placement} onClick={() => {
+                {active.correctedLocation && <p className="mt-2 text-sm text-primary">本班地图位置：{active.correctedLocation}</p>}
+                {user.role === 'teacher' && <div className="mt-3 flex items-center gap-2 text-xs text-muted-foreground">
+                  <Button size="sm" variant="outline" disabled={!classId || !!placement || loading || !!loadError}
+                    onClick={() => { setPlacement({ musician: active, correction: true }); setShowChat(false) }}><MapPin />修正本班地图位置</Button>
+                  {!classId && <span>请先选择授课班级</span>}
+                </div>}
+                {canManage && !classId && <div className="mt-3 flex flex-wrap gap-2"><Button variant="outline" size="sm" disabled={!!placement} onClick={() => {
                   if (needsNewPoint || active.x == null || active.y == null) setPlacement({ musician: active })
                   else setEditor({ musician: active, point: { x: active.x, y: active.y }, pointRevision: active.map_revision })
                 }}><Pencil />{needsNewPoint ? '重新定位' : '编辑音乐家'}</Button><Button variant="ghost" size="sm" disabled={!!placement} onClick={() => { if (!placement) { setDeleteTarget(active); setDeleteError('') } }}><Trash2 />删除音乐家</Button></div>}
@@ -227,6 +260,7 @@ export default function MusicMapPage() {
                       <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                       <span className="min-w-0 break-words">{active.note}</span>
                     </p>}
+                    <ComposerPerformances name={active.name} />
                     {active.sources.length > 0 && <div className="space-y-2 border-t border-border pt-3">
                       <h3 className="text-xs font-medium text-muted-foreground">资料来源</h3>
                       {active.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="flex items-start gap-1.5 text-xs leading-relaxed text-primary underline-offset-4 hover:underline"><ExternalLink className="mt-0.5 h-3 w-3 shrink-0" /><span className="min-w-0 break-words">{source.title}</span></a>)}
@@ -260,7 +294,10 @@ export default function MusicMapPage() {
           </>}
         </div>}
       </section>
-      {editor && <MapMusicianEditor musician={editor.musician} userId={user.id} mapKind={map} era={era} point={editor.point} pointRevision={editor.pointRevision} initialDraft={editor.draft} onCancel={() => setEditor(null)} onSaved={saveMusician} onReselect={draft => { setPlacement({ musician: editor.musician, draft }); setEditor(null) }} />}
+      {editor?.correction && editor.musician && classId && <MapLocationEditor musician={editor.musician} point={editor.point} classId={classId}
+        className={classes.find(room => room.id === classId)?.name ?? ''} onCancel={() => setEditor(null)}
+        onSaved={() => { setEditor(null); setReload(value => value + 1) }} />}
+      {editor && !editor.correction && <MapMusicianEditor musician={editor.musician} userId={user.id} mapKind={map} era={era} point={editor.point} pointRevision={editor.pointRevision} initialDraft={editor.draft} onCancel={() => setEditor(null)} onSaved={saveMusician} onReselect={draft => { setPlacement({ musician: editor.musician, draft }); setEditor(null) }} />}
       <AlertDialog open={!!deleteTarget} onOpenChange={open => { if (!open && !deleteBusy.current) setDeleteTarget(null) }}>
         <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>删除音乐家</AlertDialogTitle><AlertDialogDescription>确认删除「{deleteTarget?.name}」？删除后，学生将无法再在地图中查看该人物。</AlertDialogDescription></AlertDialogHeader>{deleteError && <p role="alert" className="text-sm text-destructive">{deleteError}</p>}<AlertDialogFooter><AlertDialogCancel disabled={deleting}>取消</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={event => { event.preventDefault(); void deleteMusician() }}>{deleting ? '删除中…' : '确认删除'}</AlertDialogAction></AlertDialogFooter></AlertDialogContent>
       </AlertDialog>

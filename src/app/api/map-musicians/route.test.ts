@@ -16,6 +16,7 @@ import { createSupabaseServer } from '@/lib/supabase-server'
 import { ApiError } from '@/lib/teaching-server'
 import { GET as downloadFile } from '../files/[id]/route'
 import { GET as renewFile } from '../upload/route'
+import { PUT as correctLocation } from './[id]/location/route'
 import { DELETE, PATCH } from './[id]/route'
 import { GET, POST } from './route'
 
@@ -258,4 +259,27 @@ test('a committed avatar replacement returns success with a cleanup warning inst
   assert.equal(saved.avatar_file_id, null)
   assert.match(saved.warning ?? '', /资料已保存.*清理失败/)
   assert.deepEqual((await createLocalDatabaseClient().from('map_musicians').select('avatar_file_id').eq('id', entry.id).single()).data, { avatar_file_id: null })
+})
+
+test('teacher map corrections persist only in the chosen teaching class', async () => {
+  const db = createLocalDatabaseClient()
+  const room = '00000000-0000-4000-8000-000000000019'
+  assert.equal((await db.from('classes').insert({ id: room, name: '地图示例班', join_code: 'ABCD2345', teacher_id: teacher })).error, null)
+  const point = { x: 12, y: 34, class_id: room, label: '德国波恩' }
+  const url = '/api/map-musicians/beethoven/location'
+  for (const id of [student, otherTeacher]) {
+    assert.equal((await correctLocation(await request(url, id, point, 'PUT'), context('beethoven'))).status, 403)
+  }
+  const saved = await correctLocation(await request(url, teacher, point, 'PUT'), context('beethoven'))
+  assert.equal(saved.status, 200, await saved.clone().text())
+  async function musician(viewer: string, query = '') {
+    const response = await GET(await request('/api/map-musicians' + query, viewer))
+    assert.equal(response.status, 200)
+    return ((await response.json()) as MapMusician[]).find(row => row.id === 'beethoven')!
+  }
+  assert.equal((await musician(teacher, '?class_id=' + room)).correctedLocation, point.label)
+  assert.equal((await musician(teacher)).correctedLocation, undefined)
+  assert.equal((await musician(student, '?class_id=' + room)).correctedLocation, undefined)
+  assert.equal((await db.from('profiles').update({ class_name: '地图示例班' }).eq('id', student)).error, null)
+  assert.equal((await musician(student)).x, 12)
 })

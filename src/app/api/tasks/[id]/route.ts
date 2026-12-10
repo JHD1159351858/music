@@ -3,6 +3,7 @@ import { actor, apiRoute, withoutUserId, ApiError, assignedScore, dbCheck, getTa
 import { taskIsVisible, taskPatchSchema, taskSchema } from '@/lib/teaching-validation'
 import type { TeachingProfile } from '@/lib/teaching-types'
 import { refreshSubmissionFiles } from '@/lib/teaching-files'
+import { taskPracticeSeconds } from '@/lib/task-practice'
 import { validateTaskScores } from '@/lib/task-scores'
 
 type Context = { params: Promise<{ id: string }> }
@@ -17,10 +18,11 @@ export async function GET(request: Request, context: Context) {
     const submitted = await query.order('submitted_at', { ascending: false })
     dbCheck(submitted.error)
     const submissions = await refreshSubmissionFiles(submitted.data ?? [])
-    if (user.role === 'student') return NextResponse.json({ task: { ...task, assigned_score_id: await assignedScore(supabase, task, user) }, submissions, students: [user] })
+    const progress = await taskPracticeSeconds(supabase, task, user.role === 'student' ? user.id : undefined)
+    if (user.role === 'student') return NextResponse.json({ task: { ...task, practiced_seconds: progress[user.id] ?? 0, assigned_score_id: await assignedScore(supabase, task, user) }, submissions, students: [user] })
     const roster = await supabase.from('profiles').select('id,nickname,role,class_name').eq('role', 'student')
     dbCheck(roster.error)
-    return NextResponse.json({ task, submissions, students: ((roster.data ?? []) as TeachingProfile[]).filter(student => taskIsVisible(task, student)) })
+    return NextResponse.json({ task, submissions, progress, students: ((roster.data ?? []) as TeachingProfile[]).filter(student => taskIsVisible(task, student)) })
   })
 }
 export async function PATCH(request: Request, context: Context) {
@@ -38,11 +40,14 @@ export async function PATCH(request: Request, context: Context) {
     }
     const merged = taskSchema.parse({ ...current, ...body })
     await validateTaskScores(supabase, user, merged)
-    const scoreChanged = current.score_mode !== merged.score_mode || (merged.score_mode === 'fixed' && current.score_id !== merged.score_id)
+    const scoreChanged = Boolean(current.free_choice) !== Boolean(merged.free_choice) || current.score_mode !== merged.score_mode || (merged.score_mode === 'fixed' && current.score_id !== merged.score_id)
     if (scoreChanged) {
       const existing = await supabase.from('submissions').select('id', { count: 'exact', head: true }).eq('task_id', id)
       dbCheck(existing.error)
       if (existing.count) throw new ApiError('已有学生提交材料，无法更换任务曲目', 409)
+      const practice = await supabase.from('practice_records').select('id', { count: 'exact', head: true }).eq('task_id', id)
+      dbCheck(practice.error)
+      if (practice.count) throw new ApiError('已有计入任务的练习，无法更换任务曲目', 409)
       const cleared = await supabase.from('task_score_assignments').delete().eq('task_id', id)
       dbCheck(cleared.error)
     }

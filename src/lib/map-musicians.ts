@@ -5,7 +5,7 @@ import { getTeachingFileUrl } from './teaching-files'
 import { localFileMetadata, localRasterFileType, LocalFileError } from './local-files'
 import { verifyScoreUploadReceipt } from './score-upload-receipt'
 import type { TeachingProfile } from './teaching-types'
-import { CHINA_MAP_REVISION, LEGACY_CHINA_MAP_REVISION, WESTERN_MAP_REVISION, type MapKind, type MapMusician } from './map-musician-types'
+import { CHINA_MAP_REVISION, LEGACY_CHINA_MAP_REVISION, WESTERN_MAP_REVISION, WESTERN_FULL_MAP_REVISION, type MapKind, type MapMusician } from './map-musician-types'
 
 const fields = z.object({
   name: z.string().trim().min(1, '请填写人物姓名').max(160),
@@ -14,7 +14,7 @@ const fields = z.object({
   region: z.string().trim().min(1, '请填写人物地域').max(500),
   x: z.number().finite().min(0).max(100), y: z.number().finite().min(0).max(100),
   map_kind: z.enum(['china', 'europe']),
-  map_revision: z.enum([CHINA_MAP_REVISION, LEGACY_CHINA_MAP_REVISION, WESTERN_MAP_REVISION]).nullable().optional(),
+  map_revision: z.enum([CHINA_MAP_REVISION, LEGACY_CHINA_MAP_REVISION, WESTERN_MAP_REVISION, WESTERN_FULL_MAP_REVISION]).nullable().optional(),
   intro: z.string().trim().min(1, '请填写人物简介').max(12000),
   works: z.string().trim().max(6000).default(''), note: z.string().trim().max(6000).default(''),
   sources: z.array(z.object({ title: z.string().trim().min(1).max(160), url: z.string().trim().max(2048).url().refine(url => /^https?:\/\//i.test(url), '来源链接须使用 HTTP(S)') })).max(20).default([]),
@@ -26,7 +26,7 @@ export const mapMusicianSchema = fields
   .refine(value => (value.map_kind === 'china' ? CHINA_ERAS : EUROPE_ERAS).some(era => era.id === value.era), '所选时期与地图不匹配')
   .refine(value => !value.map_revision || (value.map_kind === 'china'
     ? value.map_revision === CHINA_MAP_REVISION || value.map_revision === LEGACY_CHINA_MAP_REVISION
-    : value.map_revision === WESTERN_MAP_REVISION), '点位版本与地图不匹配')
+    : value.map_revision === WESTERN_MAP_REVISION || value.map_revision === WESTERN_FULL_MAP_REVISION), '点位版本与地图不匹配')
 export const mapMusicianPatchSchema = fields.partial().extend({
   years: fields.shape.years.unwrap().optional(), works: fields.shape.works.unwrap().optional(),
   note: fields.shape.note.unwrap().optional(), sources: fields.shape.sources.unwrap().optional(),

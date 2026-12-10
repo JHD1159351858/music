@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  type AnyPgColumn,
   pgTable,
   pgPolicy,
   varchar,
@@ -30,6 +31,7 @@ export const profiles = pgTable(
     nickname: text('nickname').notNull(),
     role: text('role').notNull(), // student | teacher
     class_name: text('class_name'),
+    ranking_class_id: varchar('ranking_class_id', { length: 36 }).references((): AnyPgColumn => classes.id, { onDelete: 'set null' }),
     created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   () => [
@@ -60,6 +62,7 @@ export const scores = pgTable(
     period: text('period'),
     score_style: text('score_style'),
     category: text('category').default('foreign').notNull(), // domestic | foreign
+    folder_name: text('folder_name'),
     genre_id: varchar('genre_id', { length: 36 }).references(() => scoreGenres.id, { onDelete: 'set null' }),
     published: boolean('published').default(false).notNull(),
     target_classes: jsonb('target_classes').$type<string[]>().default([]).notNull(),
@@ -85,6 +88,28 @@ export const scores = pgTable(
   ]
 )
 
+export const scoreFolders = pgTable('score_folders', {
+  id: varchar('id', { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  owner_id: varchar('owner_id', { length: 36 }).notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+}, table => [
+  uniqueIndex('score_folders_owner_name').on(table.owner_id, table.name),
+  check('score_folders_name_length', sql`length(${table.name}) BETWEEN 1 AND 80`),
+  pgPolicy('score_folders_backend', { to: [serviceRole], using: sql`true`, withCheck: sql`true` }),
+]).enableRLS()
+
+export const scoreStrokes = pgTable('score_strokes', {
+  id: varchar('id', { length: 36 }).primaryKey(),
+  score_id: varchar('score_id', { length: 36 }).notNull().references(() => scores.id, { onDelete: 'cascade' }),
+  page_key: text('page_key').notNull(),
+  tool: text('tool').notNull(),
+  points: jsonb('points').$type<[number, number][]>().notNull(),
+}, table => [
+  index('score_strokes_page_idx').on(table.score_id, table.page_key),
+  check('score_strokes_tool', sql`${table.tool} IN ('marker','highlighter')`),
+  pgPolicy('score_strokes_backend', { to: [serviceRole], using: sql`true`, withCheck: sql`true` }),
+]).enableRLS()
+
 // 练习记录
 export const practiceRecords = pgTable(
   'practice_records',
@@ -94,6 +119,7 @@ export const practiceRecords = pgTable(
     score_id: varchar('score_id', { length: 36 }).references(() => scores.id, { onDelete: 'set null' }),
     piece_title: text('piece_title').notNull(),
     source: text('source').notNull(), // teacher | student
+    task_id: varchar('task_id', { length: 36 }).references((): AnyPgColumn => tasks.id, { onDelete: 'set null' }),
     practice_date: date('practice_date').notNull(),
     started_at: timestamp('started_at', { withTimezone: true }).notNull(),
     duration_seconds: integer('duration_seconds').notNull(),
@@ -104,6 +130,7 @@ export const practiceRecords = pgTable(
   },
   (table) => [
     index('practice_user_idx').on(table.user_id),
+    index('practice_task_student_idx').on(table.task_id, table.user_id),
     index('practice_date_idx').on(table.practice_date),
     pgPolicy('practice_read', { for: 'select', to: [serviceRole], using: sql`true` }),
     pgPolicy('practice_insert', { for: 'insert', to: [serviceRole], withCheck: sql`true` }),
@@ -192,6 +219,18 @@ export const classes = pgTable('classes', {
   pgPolicy('classes_read', { for: 'select', to: [serviceRole], using: sql`true` }),
   pgPolicy('classes_insert', { for: 'insert', to: [serviceRole], withCheck: sql`true` }),
 ]).enableRLS()
+export const studentVisits = pgTable('student_visits', {
+  id: varchar('id', { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  user_id: varchar('user_id', { length: 36 }).notNull().references(() => profiles.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull(),
+  visit_key: varchar('visit_key', { length: 36 }).notNull(),
+  visit_date: date('visit_date').notNull(),
+}, table => [
+  uniqueIndex('student_visits_event_unique').on(table.user_id, table.kind, table.visit_key),
+  index('student_visits_date_idx').on(table.visit_date),
+  check('student_visits_kind_check', sql`${table.kind} IN ('assistant', 'map')`),
+  ...teachingPolicies('student_visits'),
+]).enableRLS()
 export const lessonMarks = pgTable('lesson_marks', {
   id: varchar('id', { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
   post_id: varchar('post_id', { length: 36 }).notNull().references(() => posts.id, { onDelete: 'cascade' }),
@@ -206,6 +245,17 @@ export const courseKnowledge = pgTable('course_knowledge', {
   teacher_id: varchar('teacher_id', { length: 36 }).notNull().references(() => profiles.id, { onDelete: 'cascade' }),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
 }, () => teachingPolicies('course_knowledge'))
+export const mapLocations = pgTable('map_locations', {
+  id: varchar('id', { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
+  class_id: varchar('class_id', { length: 36 }).notNull().references(() => classes.id, { onDelete: 'cascade' }),
+  musician_id: text('musician_id').notNull(), label: text('label').notNull(),
+  x: doublePrecision('x').notNull(), y: doublePrecision('y').notNull(),
+}, table => [
+  uniqueIndex('map_locations_class_person').on(table.class_id, table.musician_id),
+  check('map_locations_x_check', sql`${table.x} BETWEEN 0 AND 100`),
+  check('map_locations_y_check', sql`${table.y} BETWEEN 0 AND 100`),
+  ...teachingPolicies('map_locations'),
+]).enableRLS()
 export const mapMusicians = pgTable('map_musicians', {
   id: varchar('id', { length: 36 }).primaryKey().default(sql`gen_random_uuid()`),
   name: text('name').notNull(), years: text('years').default('').notNull(),
@@ -270,6 +320,8 @@ export const tasks = pgTable('tasks', {
   target_classes: jsonb('target_classes').$type<string[]>().default([]).notNull(),
   target_student_ids: jsonb('target_student_ids').$type<string[]>().default([]).notNull(),
   score_mode: text('score_mode').notNull(),
+  free_choice: boolean('free_choice').default(false).notNull(),
+  practice_minutes: integer('practice_minutes'),
   score_id: varchar('score_id', { length: 36 }).references(() => scores.id, { onDelete: 'set null' }),
   requirements: jsonb('requirements').$type<{ audio: string; record: string; video: string }>().notNull(),
   closed: boolean('closed').default(false).notNull(),
@@ -279,6 +331,7 @@ export const tasks = pgTable('tasks', {
   index('tasks_teacher_idx').on(table.teacher_id),
   check('tasks_audience_check', sql`${table.audience} IN ('all', 'classes', 'students')`),
   check('tasks_score_mode_check', sql`${table.score_mode} IN ('fixed', 'random')`),
+  check('tasks_practice_minutes_check', sql`${table.practice_minutes} > 0`),
   check('tasks_dates_check', sql`${table.end_at} > ${table.start_at}`),
   ...teachingPolicies('tasks'),
 ])

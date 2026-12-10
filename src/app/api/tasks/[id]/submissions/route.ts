@@ -19,8 +19,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (missing) throw new ApiError(missing)
     if (!body.audio_url && !body.audio_file_id && !body.video_url && !body.video_file_id && !body.practice_record_id && !body.record_text?.trim()) throw new ApiError('请至少提交一项练习材料')
     const scoreId = await assignedScore(supabase, task, user)
-    if (!scoreId) throw new ApiError('任务曲目不可用，请联系教师', 409)
-    await validateScoreReference(supabase, scoreId, user, true)
+    if (!task.free_choice) {
+      if (!scoreId) throw new ApiError('任务曲目不可用，请联系教师', 409)
+      await validateScoreReference(supabase, scoreId, user, true)
+    }
     const [audioType, videoType] = await Promise.all([
       validateFileReference(supabase, user, body.audio_file_id, body.audio_url),
       validateFileReference(supabase, user, body.video_file_id, body.video_url),
@@ -28,10 +30,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (audioType && !audioType.startsWith('audio/')) throw new ApiError('练习录音必须使用音频文件')
     if (videoType && !videoType.startsWith('video/')) throw new ApiError('演奏视频必须使用视频文件')
     if (body.practice_record_id) {
-      const record = await supabase.from('practice_records').select('id,score_id').eq('id', body.practice_record_id).eq('user_id', user.id).maybeSingle()
+      const record = await supabase.from('practice_records').select('id,score_id,task_id').eq('id', body.practice_record_id).eq('user_id', user.id).maybeSingle()
       dbCheck(record.error)
       if (!record.data) throw new ApiError('只能提交自己的练习记录', 403)
-      if (record.data.score_id !== scoreId) throw new ApiError('请选择本任务指定曲目的练习记录')
+      if (task.free_choice && record.data.task_id !== task.id) throw new ApiError('请选择从本任务开始的练习记录')
+      if (!task.free_choice && record.data.score_id !== scoreId) throw new ApiError('请选择本任务指定曲目的练习记录')
     }
     const materials = withoutUserId(body)
     const { data, error } = await supabase.from('submissions').upsert({

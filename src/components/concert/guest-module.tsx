@@ -1,5 +1,6 @@
 'use client'
 
+import { ComposerPerformances } from '@/components/performance-links'
 import { useState } from 'react'
 import Link from 'next/link'
 import { ArrowRight, BarChart3, BookOpen, Check, Download, FileMusic, Music2, Play, Search } from 'lucide-react'
@@ -10,7 +11,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ScoreCover, ScoreHeroCover } from '@/components/practice/score-cover'
 import { ScoreAtlas } from '@/components/practice/score-atlas'
 import { MusicWorldViewport } from '@/components/map/music-world-viewport'
-import { AlmanacDetails, WesternMusicianDirectory } from '@/components/map/western-musician-directory'
+import { AlmanacDetails, MusicianDirectory } from '@/components/map/western-musician-directory'
 import { CHINA_COMPOSERS, CHINA_ERAS, EUROPE_COMPOSERS, EUROPE_ERAS } from '@/lib/composers'
 import { CHINA_MAP_REVISION, type MapKind, type MapMusician } from '@/lib/map-musician-types'
 import type { GuestModulePath } from '@/lib/guest-modules'
@@ -122,7 +123,7 @@ function GuestMap() {
   return <div className="space-y-5">
     <div className="flex flex-wrap gap-2" aria-label="地图区域">{([['china', '中国音乐史'], ['europe', '西方音乐史']] as const).map(([value, label]) => <Button key={value} variant={map === value ? 'default' : 'outline'} aria-pressed={map === value} onClick={() => { if (value === map) return; setMap(value); setEra(value === 'china' ? 'modern' : 'romantic'); setSelectedId('') }}>{label}</Button>)}</div>
     <nav aria-label="音乐史时代" className="flex flex-wrap gap-2 rounded-xl border border-border bg-card">{eras.map(item => <Button key={item.id} variant="ghost" aria-pressed={item.id === era} onClick={() => { setEra(item.id); setSelectedId('') }}>{item.label}</Button>)}</nav>
-    {map === 'europe' && <WesternMusicianDirectory key={era} people={catalog} era={era} selectedId={active?.id ?? null}
+    {<MusicianDirectory region={map === 'china' ? '中国' : '西方'} key={map + era} people={catalog} era={era} selectedId={active?.id ?? null}
       onSelect={person => { setEra(person.era); setSelectedId(person.id) }} />}
     <section aria-label="音乐史地图与人物资料" className="grid overflow-hidden rounded-xl border border-border bg-card lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <div className="min-w-0 lg:h-[36rem]"><MusicWorldViewport mapKind={map} era={currentEra?.label} people={people} selectedId={active?.id ?? null} onSelect={setSelectedId} /></div>
@@ -132,11 +133,12 @@ function GuestMap() {
             <Avatar className="size-14 border border-primary/30">{active.avatar && <AvatarImage src={active.avatar} alt="" />}<AvatarFallback>{active.name.slice(0, 1)}</AvatarFallback></Avatar>
             <div><h2 className="break-words font-serif text-xl">{active.name}</h2><p className="mt-1 text-xs text-muted-foreground">{active.years}</p></div>
           </div>
-          {active.locationKind && <p className="text-xs text-primary">{active.locationKind === 'birthplace' ? '出生地' : '传说关联地'}：{active.locationLabel ?? active.region}</p>}
+          {active.locationKind && <p className="text-xs text-primary">{active.locationKind === 'birthplace' ? '出生地' : '地图关联地'}：{active.locationLabel ?? active.region}</p>}
           {active.almanac && <AlmanacDetails person={active} />}
           {active.intro && active.intro !== active.almanac?.role && <p className="text-sm leading-7">{active.intro}</p>}
           {active.works && active.works !== active.almanac?.works && <div><h3 className="mb-2 text-sm font-medium">代表作与音乐贡献</h3><p className="text-sm leading-7 text-muted-foreground">{active.works}</p></div>}
           {active.note && active.note !== active.almanac?.notes && <p className="rounded-lg bg-primary/5 p-3 text-xs leading-6 text-muted-foreground">{active.note}</p>}
+          <ComposerPerformances name={active.name} />
           {active.sources.length > 0 && <div className="space-y-2 border-t border-border pt-4"><h3 className="text-xs text-muted-foreground">资料来源</h3>{active.sources.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="block text-xs leading-6 text-primary underline-offset-4 hover:underline">{source.title}</a>)}</div>}
         </> : <p className="text-sm text-muted-foreground">这个时代暂无已收录人物。</p>}
       </aside>

@@ -1,3 +1,4 @@
+import { performanceQuestion, performances } from './music-performances'
 import { Config, LLMClient, SearchClient, type SearchItem } from 'coder-coding-dev-sdk'
 import type { AnalysisResult } from './score-analysis'
 import { scoreExplanationOpening, type ExplanationResource } from './score-explanation'
@@ -81,11 +82,11 @@ function curatedResources(title: string, composer: string): ExplanationResource[
   return []
 }
 
-async function findResources(title: string, composer: string): Promise<ExplanationResource[]> {
+export async function findResources(title: string, composer: string): Promise<ExplanationResource[]> {
   if (!identity(title)) return []
   const work = identity(title)
   const author = identity(composer)
-  const curated = curatedResources(work, author)
+  const curated = [...performances(title, composer), ...curatedResources(work, author)]
   const config = new Config({ timeout: 4500, retryTimes: 0 })
   const client = config.apiKey && author ? new SearchClient(config) : null
   const found = await Promise.all(platforms.map(async platform => {
@@ -248,6 +249,9 @@ export function scoreExplanationResponse(
           emit({ content: `\n\n情感与时代背景（${historicalLabel}）\n${historicalReading?.text ?? backgroundHint}` })
           if (resources) emit({ resources: readingMaterials(await resources, sources.values()) })
         } else {
+          const question = messages.at(-1)?.content ?? ''
+          const related = performanceQuestion(question, '')
+          if (related.length) emit({ recommendations: related })
           let answer = ''
           if (model) {
             try {

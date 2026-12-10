@@ -17,6 +17,8 @@ import { POST as savePractice } from '../practice/route'
 import { DELETE as deletePractice } from '../practice/[id]/route'
 import { GET as renewFile, POST as uploadFile } from '../upload/route'
 import { GET as downloadFile } from '../files/[id]/route'
+import { GET as listFolders, POST as createFolder, PATCH as moveScore } from '../score-folders/route'
+import { GET as listMarks, POST as draw, DELETE as erase } from './[id]/marks/route'
 import { assignedScore } from '@/lib/teaching-server'
 import { createSupabaseServer } from '@/lib/supabase-server'
 import type { PracticeTask } from '@/lib/teaching-types'
@@ -83,6 +85,48 @@ async function uploadPersonalPdf(bytes: Uint8Array<ArrayBuffer>, type = 'applica
   const { headers } = await request('/api/upload', student)
   return uploadFile(new Request('http://localhost/api/upload', { method: 'POST', headers, body: form }))
 }
+
+test('private and classroom folders preserve ownership and score visibility', async () => {
+  const privateOne = await privateScore()
+  for (const user of [student, teacher]) {
+    assert.equal((await createFolder(await request('/api/score-folders', user, { name: '第一乐章' }))).status, 200)
+  }
+  assert.deepEqual(await (await listFolders(await request('/api/score-folders', other))).json(), [])
+  const placement = { score_id: privateOne.id, name: '第一乐章' }
+  assert.equal((await moveScore(await request('/api/score-folders', teacher, placement))).status, 404)
+  assert.equal((await moveScore(await request('/api/score-folders', student, placement))).status, 200)
+  const personal = await (await readScore(await request('/api/scores', student), context(privateOne.id))).json()
+  assert.equal(personal.folder_name, '第一乐章')
+  assert.equal((await readScore(await request('/api/scores', other), context(privateOne.id))).status, 404)
+  const pages = [await pageFile(teacher)]
+  const shared = await (await createScore(await request('/api/scores', teacher, { ...scoreBody(pages), user_id: teacher, published: true }))).json()
+  assert.equal((await moveScore(await request('/api/score-folders', teacher, { ...placement, score_id: shared.id }))).status, 200)
+  const visible = await (await readScore(await request('/api/scores', student), context(shared.id))).json()
+  assert.equal(visible.folder_name, '第一乐章')
+  assert.equal((await moveScore(await request('/api/score-folders', student, { ...placement, score_id: shared.id }))).status, 404)
+})
+
+test('annotations persist per personal file across page reorder and can only be erased by the owner', async () => {
+  const pages = [await pageFile(student), await pageFile(student)]
+  const score = await (await createScore(await request('/api/scores', student, scoreBody(pages)))).json()
+  const ctx = context(score.id)
+  const pathFor = (index: number, file: string) => '/api/scores/' + score.id + '/marks?' + new URLSearchParams({ page: String(index), file })
+  const first = pathFor(0, pages[0].file_id!)
+  const second = pathFor(1, pages[1].file_id!)
+  const stroke = { id: crypto.randomUUID(), tool: 'marker', points: [[12,24], [300,400]] }
+  assert.equal((await draw(await request(first, student, stroke), ctx)).status, 201)
+  assert.deepEqual(await (await listMarks(await request(first, student), ctx)).json(), [stroke])
+  assert.deepEqual(await (await listMarks(await request(second, student), ctx)).json(), [])
+  assert.equal((await listMarks(await request(first, other), ctx)).status, 404)
+  assert.equal((await erase(await request(first, teacher, { id: stroke.id }), ctx)).status, 404)
+  const edited = await editScore(await request('/api/scores', student, { user_id: student, pages: [...pages].reverse() }), ctx)
+  assert.equal(edited.status, 200)
+  assert.equal((await listMarks(await request(first, student), ctx)).status, 409)
+  const reordered = pathFor(1, pages[0].file_id!)
+  assert.deepEqual(await (await listMarks(await request(reordered, student), ctx)).json(), [stroke])
+  assert.equal((await erase(await request(reordered, student, { id: stroke.id }), ctx)).status, 200)
+  assert.deepEqual(await (await listMarks(await request(reordered, student), ctx)).json(), [])
+})
 
 for (const storage of ['local', 'coze'] as const) {
   test(`personal PDF saved once in ${storage} is private, readable, queued and safe to retry`, async t => {

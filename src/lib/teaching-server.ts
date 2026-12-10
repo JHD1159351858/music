@@ -63,6 +63,7 @@ export function taskAccess(task: PracticeTask, user: TeachingProfile) {
   if (user.role === 'teacher' ? task.teacher_id !== user.id : !taskIsVisible(task, user)) throw new ApiError('没有权限查看此任务', 403)
 }
 export async function assignedScore(supabase: TeachingClient, task: PracticeTask, user: TeachingProfile): Promise<string | null> {
+  if (task.free_choice) return null
   if (task.score_mode === 'fixed') {
     if (!task.score_id) return null
     const score = await supabase.from('scores').select('*').eq('id', task.score_id).maybeSingle()

@@ -8,6 +8,8 @@ import { createLocalDatabaseClient } from '@/lib/local-database'
 import { saveLocalFile } from '@/lib/local-files'
 import type { PracticeTask } from '@/lib/teaching-types'
 import { GET } from './route'
+import { GET as taskDetail } from './[id]/route'
+import { POST as recordPractice } from '../practice/route'
 
 const teacher = 't0000000-0000-0000-0000-000000000001'
 const student = 's0000000-0000-0000-0000-000000000001'
@@ -115,4 +117,29 @@ test('teacher summaries follow readable fixed teacher scores and do not create s
   for (const id of ['foreign-draft', 'student-private', 'random']) assert.equal(rows.find(item => item.id === id)?.score, null)
   assert.equal(rows.some(item => item.id === 'foreign-task'), false)
   assert.equal((await createLocalDatabaseClient().from('task_score_assignments').select('id', { count: 'exact', head: true })).count, 0)
+})
+
+test('task practice is scoped to a visible task and allowed score, cumulative, and idempotent on repeat saves', async () => {
+  await score('one')
+  await score('two')
+  await task('free',null,{score_mode:'random',free_choice:true,practice_minutes:60,audience:'students',target_student_ids:[student],start_at:'2020-01-01T00:00:00Z',end_at:'2090-01-01T00:00:00Z'})
+  await task('fixed','one',{start_at:'2020-01-01T00:00:00Z',end_at:'2090-01-01T00:00:00Z'})
+  const started = Date.now()-3_600_000
+  async function practice(id: string, studentId: string, taskId: string | null, scoreId: string, start: number) {
+    const headers = (await request(studentId)).headers
+    return recordPractice(new Request('http://localhost/api/practice',{method:'POST',headers,body:JSON.stringify({ id,user_id:studentId,task_id:taskId,score_id:scoreId,piece_title:'曲子',source:'teacher',started_at:new Date(start).toISOString(),duration_seconds:1800,pause_count:0 })}))
+  }
+  const first = crypto.randomUUID()
+  assert.equal((await practice(first,student,'free','one',started)).status,201)
+  assert.equal((await practice(first,student,'free','one',started)).status,200)
+  assert.equal((await practice(crypto.randomUUID(),student,'free','two',started+1_800_000)).status,201)
+  assert.equal((await practice(crypto.randomUUID(),student,null,'one',started)).status,201)
+  assert.equal((await practice(crypto.randomUUID(),student,'fixed','two',started)).status,400)
+  assert.equal((await practice(crypto.randomUUID(),otherStudent,'free','one',started)).status,403)
+  const detail = await taskDetail(await request(student),{params:Promise.resolve({id:'free'})})
+  assert.equal(detail.status,200,await detail.clone().text())
+  const data = await detail.json()
+  assert.equal(data.task.assigned_score_id,null)
+  assert.equal(data.task.practiced_seconds,3600)
+  assert.equal((await list(student)).find(task=>task.id==='free')?.practiced_seconds,3600)
 })

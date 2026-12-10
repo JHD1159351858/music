@@ -632,3 +632,8 @@
 
 .journey-progress-trigger { position: absolute; z-index: 5; left: clamp(1rem, 3vw, 3.75rem); top: clamp(4.2rem, 10dvh, 6rem); border-radius: 2rem; }
 @media (max-width: 767px) { .journey-progress-trigger { position: relative; inset: auto; align-self: center; margin-block: .25rem .75rem; } }
+
+/* Reading sizes for the floating course assistant, including its materials tab. */
+.course-assistant-popover .text-xs { font-size: .875rem; line-height: 1.5; }
+.course-assistant-popover :is(.text-sm, input, [role="tab"]) { font-size: 1rem; line-height: 1.6; }
+.course-assistant-popover .concert-chat-message { font-size: 1.0625rem; line-height: 1.65; }

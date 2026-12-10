@@ -27,7 +27,7 @@ export async function proxy(request: NextRequest) {
       : pathname === '/tasks' || pathname.startsWith('/tasks/') ? `/teacher${pathname}`
       : pathname === '/knowledge' ? '/teacher/knowledge'
       : pathname === '/community' ? '/teacher/community'
-      : pathname === '/stats' ? '/teacher' : null
+      : pathname === '/stats' ? '/teacher/stats' : null
     if (target) { const redirect = new URL(target, origin); redirect.search = request.nextUrl.search; return NextResponse.redirect(redirect) }
   }
   return NextResponse.next()

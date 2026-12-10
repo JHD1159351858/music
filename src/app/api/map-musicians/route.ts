@@ -4,12 +4,16 @@ import { allMapMusicians, customMapMusician, mapMusicianSchema, validateMapAvata
 import { getTeachingFileUrl } from '@/lib/teaching-files'
 import { CHINA_MAP_REVISION } from '@/lib/map-musician-types'
 
+import { mapClassId, withMapLocations } from '@/lib/map-locations'
+
 export async function GET(request: Request) {
   return apiRoute(async () => {
-    const { supabase } = await actor(request)
+    const { supabase, user } = await actor(request)
     const kind = new URL(request.url).searchParams.get('map_kind')
     if (kind !== null && kind !== 'china' && kind !== 'europe') throw new ApiError('地图类型无效')
-    return NextResponse.json(await allMapMusicians(supabase, kind ?? undefined))
+    const classId = await mapClassId(supabase, user, new URL(request.url).searchParams.get('class_id'))
+    const people = await allMapMusicians(supabase, kind ?? undefined)
+    return NextResponse.json(await withMapLocations(supabase, people, classId))
   })
 }
 export async function POST(request: Request) {

@@ -14,6 +14,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { savePracticeDraft, type PracticeSaveDraft } from '@/components/practice/practice-save'
 import { ScoreViewport, type ScoreViewportPage } from '@/components/practice/score-viewport'
 import { usePersonalPdfPages } from '@/components/practice/use-personal-pdf-pages'
+import { inkEndpoint, type ScoreTool } from '@/lib/score-strokes'
+import { InkTools } from '@/components/practice/score-ink'
 import { ScorePageNavigation } from '@/components/practice/score-page-navigation'
 import { ScoreCover } from '@/components/practice/score-cover'
 import { PracticeReady } from '@/components/practice/practice-ready'
@@ -56,8 +58,17 @@ function PracticeSession() {
   const [saveError, setSaveError] = useState('')
   const [scoreView, setScoreView] = useState(INITIAL_SCORE_VIEW)
   const [rightScoreView, setRightScoreView] = useState(INITIAL_SCORE_VIEW)
+  const [tool, setTool] = useState<ScoreTool>('read')
   const [pageIndex, setPageIndex] = useState(0)
   const [spreadSize, setSpreadSize] = useState<ScoreSpreadSize>(1)
+  const [desktop, setDesktop] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 768px) and (pointer: fine)')
+    const sync = () => setDesktop(media.matches)
+    sync()
+    media.addEventListener('change', sync)
+    return () => media.removeEventListener('change', sync)
+  }, [])
   const [scoreFocused, setScoreFocused] = useState(false)
   const [assistantOpen, setAssistantOpen] = useState(false)
   const [leaveOpen, setLeaveOpen] = useState(false)
@@ -86,9 +97,9 @@ function PracticeSession() {
   const pages = score ? getScorePages(score) : []
   const page = pages[pageIndex] ?? pages[0]
   const pdf = page?.file_type === 'application/pdf' || /\.pdf(?:\?|$)/i.test(page?.file_name ?? page?.image_url ?? '')
-  const personalPdf = usePersonalPdfPages(score, pageIndex, spreadSize, scoreLoadAttempt)
+  const personalPdf = usePersonalPdfPages(score, pageIndex, desktop ? spreadSize : 1, scoreLoadAttempt)
   const nativePdf = pdf && !personalPdf.active
-  const size = nativePdf ? 1 : spreadSize
+  const size = nativePdf || !desktop ? 1 : spreadSize
   const pageCount = personalPdf.active ? personalPdf.count : pages.length
   const displayIndex = nativePdf && pages.length === 1 ? 0 : pageIndex
   const { start, end, previous, next } = getScoreSpread(displayIndex, pageCount, size)
@@ -128,6 +139,7 @@ function PracticeSession() {
 
   const startMic = useCallback(async () => {
     if (endedRef.current || requestingMic.current || recorderRef.current?.state === 'recording') return
+    window.dispatchEvent(new Event('zhiyin:practice-start'))
     requestingMic.current = true
     const generation = ++micGenerationRef.current
     setMic('preparing')
@@ -301,7 +313,7 @@ function PracticeSession() {
         return jsonResponse<{ url: string; fileId: string }>(await fetch('/api/upload', { method: 'POST', body }))
       }, async (audio) => jsonResponse<{ id: string }>(await fetch('/api/practice', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: clock.recordId, user_id: user.id, score_id: score.id, piece_title: score.title, source: score.source,
+        body: JSON.stringify({ id: clock.recordId, user_id: user.id, task_id: taskId, score_id: score.id, piece_title: score.title, source: score.source,
           started_at: clock.startedAt, duration_seconds: Math.floor(clock.accumulatedMs / 1000), pause_count: pauseCount, ...audio }),
       })))
       toast.success(saveDraftRef.current.audioUrl ? '练习与录音已存档' : '练习记录已存档（本次未录音）')
@@ -335,7 +347,8 @@ function PracticeSession() {
     const visible: ScoreViewportPage[] = []
     for (let i = from ?? to; i < Math.min(to, pageCount); i++) {
       const src = personalPdf.active ? personalPdf.images.get(i) : pages[i]?.image_url
-      if (src) visible.push({ src, alt: `${score?.title}${pageCount > 1 ? `第 ${i + 1} 页` : ''}完整琴谱` })
+      const marks = score?.source === 'student' && score.owner_id === user?.id ? inkEndpoint(score.id, i, pages[personalPdf.active ? 0 : i]) : undefined
+      if (src) visible.push({ src, inkEndpoint: marks, alt: `${score?.title}${pageCount > 1 ? `第 ${i + 1} 页` : ''}完整琴谱` })
     }
     return visible
   }
@@ -354,8 +367,9 @@ function PracticeSession() {
   </div>
   const scoreZoomControls = doubleView ? <>{zoomControls(scoreView, setScoreView, '左页')}{zoomControls(rightScoreView, setRightScoreView, '右页')}</> : zoomControls(scoreView, setScoreView)
   const pageControls = <>
-    <ScorePageNavigation index={displayIndex} count={pageCount} size={size} onChange={changePage} />
-    {!nativePdf && pageCount > 1 && <div role="group" aria-label="琴谱显示模式" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border p-0.5">
+    {personalPdf.failed && <Button variant="outline" size="sm" onClick={() => setScoreLoadAttempt(attempt => attempt + 1)}>重试横向读谱</Button>}
+    {score?.source === 'student' && score.owner_id === user?.id && !nativePdf && <InkTools tool={tool} onChange={setTool} />}
+    {desktop && !nativePdf && pageCount > 1 && <div role="group" aria-label="琴谱显示模式" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-border p-0.5">
       {([1, 2] as const).map(mode => <Button key={mode} type="button" size="sm" variant={size === mode ? 'secondary' : 'ghost'} aria-pressed={size === mode} onClick={() => {
         if (mode !== size) { setSpreadSize(mode); resetScoreViews() }
       }}>{mode === 1 ? '单页' : '双页'}</Button>)}
@@ -387,7 +401,8 @@ function PracticeSession() {
         <section aria-label="琴谱显示区域" className="concert-score-stage flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-muted/20">
           {scoreFocused && <div role="toolbar" aria-label="全屏看谱控制" className={`${scoreTools} z-20 m-2 shrink-0 justify-end self-end rounded-lg bg-card/95 p-1 shadow-sm`}>{pageControls}{scoreZoomControls}<Button variant="outline" size="sm" onClick={toggleScoreFocus} className="gap-2" title="退出全屏看谱（Esc）"><Minimize className="h-4 w-4" />退出全屏</Button></div>}
           <div className="relative min-h-0 flex-1">
-          {!score ? <div className="flex h-full items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" />正在加载琴谱…</div> : page?.image_url ? nativePdf ? <iframe key={`${score.id}-${pageIndex}-${scoreLoadAttempt}`} onLoad={() => setScoreReady(true)} onError={() => setScoreImageError(true)} src={`${page.image_url.split('#')[0]}#page=${pageIndex + 1}&${scoreView.zoom === 1 ? 'view=Fit&zoom=page-fit' : `zoom=${Math.round(scoreView.zoom * 100)}`}`} title={`${score.title}完整 PDF 琴谱`} className="h-full min-h-full w-full border-0" /> : personalPdf.active && !ready ? <div role="status" className="flex h-full items-center justify-center text-muted-foreground">正在读取谱页…</div> : <ScoreViewport key={`${score.id}-${start}-${size}`} spread={{
+          <ScorePageNavigation index={displayIndex} count={pageCount} size={size} onChange={changePage} />
+          {!score ? <div className="flex h-full items-center justify-center gap-3 text-muted-foreground"><Loader2 className="h-6 w-6 animate-spin" />正在加载琴谱…</div> : page?.image_url ? nativePdf ? <iframe key={`${score.id}-${pageIndex}-${scoreLoadAttempt}`} onLoad={() => setScoreReady(true)} onError={() => setScoreImageError(true)} src={`${page.image_url.split('#')[0]}#page=${pageIndex + 1}&${scoreView.zoom === 1 ? 'view=Fit&zoom=page-fit' : `zoom=${Math.round(scoreView.zoom * 100)}`}`} title={`${score.title}完整 PDF 琴谱`} className="h-full min-h-full w-full border-0" /> : personalPdf.active && !ready ? <div role="status" className="flex h-full items-center justify-center text-muted-foreground">正在读取谱页…</div> : <ScoreViewport key={`${score.id}-${start}-${size}`} tool={tool} spread={{
             current: spreadPages(start, end),
             previous: spreadPages(previous, start),
             next: spreadPages(next, end + size),

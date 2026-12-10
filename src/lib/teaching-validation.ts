@@ -41,16 +41,18 @@ const taskFields = z.object({
   audience: z.enum(['all', 'classes', 'students']),
   target_classes: z.array(text).max(100).default([]),
   target_student_ids: z.array(id).max(1000).default([]),
+  free_choice: z.boolean().optional(), practice_minutes: z.number().int().positive().max(525600).nullable().optional(),
   score_mode: z.enum(['fixed', 'random']), score_id: id.nullable().optional(),
   requirements: requirementsSchema,
   closed: z.boolean().default(false),
 })
 export const taskSchema = taskFields.extend({ user_id: id }).superRefine((task, ctx) => {
   if (new Date(task.end_at) <= new Date(task.start_at)) ctx.addIssue({ code: 'custom', message: '截止时间必须晚于开始时间', path: ['end_at'] })
+  if (task.free_choice && task.score_mode === 'fixed') ctx.addIssue({ code: 'custom', message: '自选曲目不能同时指定曲目', path: ['score_mode'] })
   if (task.score_mode === 'fixed' && !task.score_id) ctx.addIssue({ code: 'custom', message: '请选择指定曲目', path: ['score_id'] })
   if (task.audience === 'classes' && !task.target_classes.length) ctx.addIssue({ code: 'custom', message: '请选择班级', path: ['target_classes'] })
   if (task.audience === 'students' && !task.target_student_ids.length) ctx.addIssue({ code: 'custom', message: '请选择学生', path: ['target_student_ids'] })
-  if (Object.values(task.requirements).every(value => value === 'off')) ctx.addIssue({ code: 'custom', message: '至少选择一种提交材料', path: ['requirements'] })
+  if (!task.practice_minutes && Object.values(task.requirements).every(value => value === 'off')) ctx.addIssue({ code: 'custom', message: '至少选择一种提交材料', path: ['requirements'] })
 })
 export const taskPatchSchema = taskFields.omit({ target_classes: true, target_student_ids: true, closed: true }).partial().extend({
   user_id: id, target_classes: z.array(text).max(100).optional(), target_student_ids: z.array(id).max(1000).optional(), closed: z.boolean().optional(),
@@ -66,7 +68,7 @@ export const goalSchema = userIdSchema.extend({
 }).refine(goal => goal.end_date >= goal.start_date, { message: '学期结束日期不能早于开始日期', path: ['end_date'] })
 export const goalPatchSchema = z.object({ user_id: id, name: text.optional(), start_date: z.iso.date().optional(), end_date: z.iso.date().optional(), target_minutes: z.number().int().positive().max(525600).optional() })
 export const practiceSchema = userIdSchema.extend({
-  id: z.uuid().optional(),
+  id: z.uuid().optional(), task_id: id.nullable().optional(),
   score_id: id.nullable().optional(), piece_title: text, source: z.enum(['teacher', 'student']).default('teacher'),
   started_at: z.iso.datetime({ offset: true }), duration_seconds: z.number().int().min(0).max(86400),
   pause_count: z.number().int().min(0).default(0), audio_url: nullableUrl, audio_file_id: nullableText,
