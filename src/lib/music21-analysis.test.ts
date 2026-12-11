@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { analyzeMusicXml, invalidateMusic21Interpreter, readMusicXmlUpload, resolveMusic21Python } from './music21-analysis'
+import { analyzeMusicXml, invalidateMusic21Interpreter, readMusicXmlUpload, resolveMusic21Parser, resolveMusic21Python } from './music21-analysis'
 import { getScorePitchClasses } from './score-pitch-classes'
 
 export const simpleMusicXml = `<?xml version="1.0" encoding="utf-8"?>
@@ -110,6 +110,30 @@ test('interpreter resolution prefers explicit env, then bundled standalone Pytho
     assert.equal(withSystemPackages.python, process.platform === 'win32' ? 'python' : 'python3')
     assert.equal(withSystemPackages.pythonPath, path.join(empty, '.python-packages'))
   } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test('built-in vendored parser wins over any Python candidate', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'zhiyin-m21-builtin-'))
+  try {
+    const binary = path.join(root, 'vendor', 'music21-analyze')
+    mkdirSync(path.dirname(binary), { recursive: true })
+    // 内置解析器探活：能吞 stdin 并输出带 provenance 的结果即视为可用。
+    writeFileSync(binary, '#!/bin/sh\ncat >/dev/null\nprintf \'{"provenance":"musicxml"}\'\n', { mode: 0o755 })
+    mkdirSync(path.join(root, '.python-packages', 'music21'), { recursive: true })
+    invalidateMusic21Interpreter(root)
+    const resolver = resolveMusic21Parser(root)
+    assert.equal(resolver.executable, binary)
+    assert.deepEqual(resolver.args, [])
+    // 构建产物优先于仓库内文件：生产容器只保证 dist/ 被带上。
+    const built = path.join(root, 'dist', 'python', 'analyze')
+    mkdirSync(path.dirname(built), { recursive: true })
+    writeFileSync(built, '#!/bin/sh\ncat >/dev/null\nprintf \'{"provenance":"musicxml"}\'\n', { mode: 0o755 })
+    invalidateMusic21Interpreter(root)
+    assert.equal(resolveMusic21Parser(root).executable, built)
+  } finally {
+    invalidateMusic21Interpreter(root)
     rmSync(root, { recursive: true, force: true })
   }
 })

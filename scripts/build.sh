@@ -134,6 +134,17 @@ echo "Bundling server with tsup..."
 env ${BUILD_ENV} pnpm tsup src/server.ts --format cjs --platform node --target node24 --outDir dist --no-splitting --no-minify
 echo "Build duration: $(( SECONDS - BUILD_START ))s"
 
+# 内置 music21 解析器：生产运行容器没有 python3，深度解析只能靠这个自包含可执行文件，
+# 必须随 dist/ 一起进入运行容器（dist/server.js 已证明会被带上）。
+if [[ -x vendor/music21-analyze ]]; then
+  mkdir -p dist/python
+  cp vendor/music21-analyze dist/python/analyze
+  chmod +x dist/python/analyze
+  echo "OK: 已内置 music21 解析器 dist/python/analyze ($(du -h dist/python/analyze | cut -f1))"
+else
+  echo "WARN: 未找到 vendor/music21-analyze，深度解析将不可用（琴谱分析仍会走内置 JS 解析）" >&2
+fi
+
 du -sh .next dist 2>/dev/null || true
 
 # 构建后断言：验证客户端生产 sourcemap 已关闭（仅 WARN 不中断构建）

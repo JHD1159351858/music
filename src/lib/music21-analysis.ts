@@ -78,8 +78,40 @@ export function resolveMusic21Python(projectRoot: string = process.cwd()): Music
   return candidates[candidates.length - 1]
 }
 
+// 内置解析器：vendor/music21-analyze 由 build.sh 打包成自包含可执行文件（含 Python 与 music21），
+// 运行时直接 spawn，不依赖系统 python3/pip——生产容器没有 Python，这是线上深度解析的唯一可用路径。
+export interface Music21Parser { executable: string; args: string[]; pythonPath?: string }
+
+const parserCache = new Map<string, Music21Parser>()
+const PROBE_INPUT = JSON.stringify({
+  name: 'probe.musicxml',
+  contentBase64: Buffer.from('<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Probe</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>').toString('base64'),
+})
+
+function builtinUsable(executable: string): boolean {
+  try {
+    const stdout = execFileSync(executable, [], { input: PROBE_INPUT, encoding: 'utf8', timeout: 30_000, stdio: ['pipe', 'pipe', 'ignore'] })
+    return stdout.includes('provenance')
+  } catch { return false }
+}
+
+export function resolveMusic21Parser(projectRoot: string = process.cwd()): Music21Parser {
+  const script = path.join(projectRoot, 'scripts', 'music21', 'analyze.py')
+  const explicit = process.env.ZHIYIN_MUSIC21_PYTHON?.trim()
+  if (explicit) return { executable: explicit, args: [script] }
+  const cached = parserCache.get(projectRoot)
+  if (cached) return cached
+  const remember = (parser: Music21Parser) => { parserCache.set(projectRoot, parser); return parser }
+  for (const builtin of [path.join(projectRoot, 'dist', 'python', 'analyze'), path.join(projectRoot, 'vendor', 'music21-analyze')]) {
+    if (existsSync(builtin) && builtinUsable(builtin)) return remember({ executable: builtin, args: [] })
+  }
+  const python = resolveMusic21Python(projectRoot)
+  return remember({ executable: python.python, args: [script], pythonPath: python.pythonPath })
+}
+
 export function invalidateMusic21Interpreter(projectRoot: string = process.cwd()): void {
   interpreterCache.delete(projectRoot)
+  parserCache.delete(projectRoot)
 }
 
 function validFile(name: string, size: number): void {
@@ -123,15 +155,15 @@ export async function readMusicXmlUpload(request: Request): Promise<{ name: stri
 export async function analyzeMusicXml(content: Buffer, name: string): Promise<Music21Analysis> {
   validFile(name, content.byteLength)
   if (activeParsers >= 2) throw new ApiError('乐谱分析正忙，请稍后重试', 429)
-  const { python, pythonPath } = resolveMusic21Python()
-  const parserEnvironment: NodeJS.ProcessEnv = { NODE_ENV: process.env.NODE_ENV, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1', MPLBACKEND: 'Agg', ...(pythonPath ? { PYTHONPATH: pythonPath } : {}) }
+  const parser = resolveMusic21Parser()
+  const parserEnvironment: NodeJS.ProcessEnv = { NODE_ENV: process.env.NODE_ENV, PYTHONIOENCODING: 'utf-8', PYTHONDONTWRITEBYTECODE: '1', MPLBACKEND: 'Agg', ...(parser.pythonPath ? { PYTHONPATH: parser.pythonPath } : {}) }
   for (const key of ['PATH', 'Path', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'TMPDIR', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'SYSTEMDRIVE']) {
     if (process.env[key] !== undefined) parserEnvironment[key] = process.env[key]
   }
   activeParsers++
   try {
     return await new Promise<Music21Analysis>((resolve, reject) => {
-      const child = execFile(python, [path.resolve(process.cwd(), 'scripts/music21/analyze.py')], {
+      const child = execFile(parser.executable, parser.args, {
         encoding: 'utf8', timeout: 60_000, maxBuffer: 12 * 1024 * 1024, windowsHide: true,
         env: parserEnvironment,
       }, (error, stdout) => {
@@ -143,7 +175,7 @@ export async function analyzeMusicXml(content: Buffer, name: string): Promise<Mu
         try { raw = JSON.parse(stdout.trim()) }
         catch {
           invalidateMusic21Interpreter()
-          reject(new ApiError(error?.killed ? '乐谱分析超时，请缩短谱面后重试' : 'music21 解析环境不可用，请按部署说明配置 Python 依赖', error?.killed ? 504 : 503))
+          reject(new ApiError(error?.killed ? '乐谱分析超时，请缩短谱面后重试' : '乐谱深度解析暂不可用，请稍后重试或改用 MusicXML 文本上传', error?.killed ? 504 : 503))
           return
         }
         const failure = z.object({ error: string, code: z.enum(['invalid', 'too-large', 'unavailable']) }).safeParse(raw)
