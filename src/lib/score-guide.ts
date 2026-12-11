@@ -1,4 +1,6 @@
 import type { AnalysisResult } from './score-analysis'
+import { CHINA_ERAS, EUROPE_ERAS } from './composers'
+import { matchComposer } from './score-metadata'
 
 export const guideLabels = {
   workBackground: '作品背景',
@@ -49,12 +51,27 @@ export function baselineScoreGuide(
     kind: 'score',
     source: { title: music ? '当前乐谱的 music21 解析' : result.provenance === 'image-model' ? '当前乐谱的图片识别' : '当前乐谱的记谱解析', url: null },
   } : null
+  // 课程资料没收录时，退回音乐史年表：宁可只讲可核验的史实，也不留一片“暂缺”。
+  // 谱面结构不进 workBackground（它不是作品背景），由讲解文本以「乐曲曲调」的口径给出。
+  const record = matchComposer(result.composer)
+  const era = record ? [...CHINA_ERAS, ...EUROPE_ERAS].find(item => item.id === record.era) : undefined
+  const historySource: GuideSource | null = record?.sources[0]
+    ? { title: record.sources[0].title, url: record.sources[0].url }
+    : null
   return {
     fields: {
       workBackground: courseEntry('workBackground'),
-      composerBackground: courseEntry('composerBackground'),
+      composerBackground: courseEntry('composerBackground') ?? (record ? {
+        text: `${record.name}（${record.years}，${record.region}）：${record.intro}代表作品：${record.works}`,
+        kind: 'public',
+        source: historySource ?? { title: '音乐史年表', url: null },
+      } : null),
       creationYear: courseEntry('creationYear'),
-      period: courseEntry('period'),
+      period: courseEntry('period') ?? (era ? {
+        text: `${era.label}（${era.span}）`,
+        kind: 'public',
+        source: historySource ?? { title: '音乐史年表', url: null },
+      } : null),
       melody: courseEntry('melody') ?? melody,
     },
     publicStatus: 'pending',

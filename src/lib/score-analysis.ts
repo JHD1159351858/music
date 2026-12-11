@@ -23,6 +23,7 @@ export interface AnalysisResult {
   analysisReceipt?: string
   sources?: Array<{ title: string; url: string | null }>
   fileName?: string
+  metadataBasis?: 'score' | 'file-name'
   historyId?: string
   scoreGuide?: ScoreGuide
   scoreSource?: ScoreSource

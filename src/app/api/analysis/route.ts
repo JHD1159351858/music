@@ -9,6 +9,8 @@ import { readCompressedScore } from '@/lib/mxl'
 import { createScoreAnalysisReceipt } from '@/lib/score-analysis-receipt'
 import { saveAnalysisHistory } from '@/lib/analysis-history'
 import { baselineScoreGuide, type GuideField, type GuideSource } from '@/lib/score-guide'
+import { guessScoreIdentity } from '@/lib/score-metadata'
+import { musicTerm } from '@/lib/music-terms'
 import type { StoredScoreSource } from '@/lib/analysis-source'
 
 const inputSchema = z.discriminatedUnion('mode', [
@@ -68,6 +70,14 @@ export async function POST(request: Request) {
     }
     if (input?.mode === 'image' && input.fileName) result.fileName = input.fileName.replace(/[\\/\u0000-\u001f\u007f]/g, '_')
     result.scoreSource = { format: source.format, name: source.name, encoding: source.encoding }
+    if (!result.key && result.music21?.estimatedKey?.name) result.key = musicTerm(result.music21.estimatedKey.name)
+    const identityGuess = guessScoreIdentity({ title: result.title, composer: result.composer, fileName: result.fileName })
+    if (identityGuess.basis === 'file-name') {
+      result.title = identityGuess.title
+      result.composer = identityGuess.composer
+      result.metadataBasis = 'file-name'
+      result.warnings.push('谱面未写入题名或作曲者，已按文件名与音乐史年表匹配，请与原谱核对。')
+    }
     const entries = await retrieveKnowledge(`${result.title ?? ''} ${result.composer ?? ''}`)
     const sourceText = entries.map(entry => `${entry.title}\n${entry.content}`).join('\n\n')
     const workEntries = entries.filter(entry => result.title && (entry.title === result.title || entry.keywords.includes(result.title)))

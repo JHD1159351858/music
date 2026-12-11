@@ -114,3 +114,6 @@ Desktop.ini
 .python-packages/
 .python-runtime/
 __pycache__/
+
+# Scratch score files dropped into the workspace for manual testing.
+/assets/

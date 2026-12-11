@@ -135,10 +135,16 @@ export async function completeScoreGuide(result: AnalysisResult): Promise<ScoreG
 
   const merge = (references: PublicFields) => {
     for (const field of Object.keys(references) as Array<keyof PublicFields>) {
-      guide.fields[field] ??= references[field] ?? null
+      const current = guide.fields[field]
+      // 年表与谱面结构只是缺资料时的兜底，一旦检索到公开资料应让位。
+      if (!current || (current.kind === 'score' && references[field])) guide.fields[field] = references[field] ?? current ?? null
     }
   }
-  if (guide.fields.workBackground && guide.fields.composerBackground && guide.fields.creationYear && guide.fields.period) return guide
+  const settled = (field: keyof ScoreGuide['fields']) => {
+    const entry = guide.fields[field]
+    return Boolean(entry && entry.kind !== 'score')
+  }
+  if (settled('workBackground') && settled('composerBackground') && guide.fields.creationYear && settled('period')) return guide
 
   try {
     const client = new SearchClient(new Config({ timeout: 4500, retryTimes: 0 }))
