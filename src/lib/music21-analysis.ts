@@ -1,5 +1,5 @@
 import { execFile, execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { z } from 'zod'
 import { ApiError } from './teaching-server'
@@ -88,11 +88,41 @@ const PROBE_INPUT = JSON.stringify({
   contentBase64: Buffer.from('<?xml version="1.0"?><score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Probe</part-name></score-part></part-list><part id="P1"><measure number="1"><attributes><divisions>1</divisions><time><beats>4</beats><beat-type>4</beat-type></time></attributes><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration><type>whole</type></note></measure></part></score-partwise>').toString('base64'),
 })
 
-function builtinUsable(executable: string): boolean {
+// 探活失败原因要留证据：生产容器缺 glibc、/tmp 不可写、路径不对都表现为“降级”，
+// 只有拿到 stderr 才能区分，避免反复盲改。
+function probeBuiltin(executable: string): string {
   try {
-    const stdout = execFileSync(executable, [], { input: PROBE_INPUT, encoding: 'utf8', timeout: 30_000, stdio: ['pipe', 'pipe', 'ignore'] })
-    return stdout.includes('provenance')
-  } catch { return false }
+    const stdout = execFileSync(executable, [], { input: PROBE_INPUT, encoding: 'utf8', timeout: 30_000, stdio: ['pipe', 'pipe', 'pipe'] })
+    return stdout.includes('provenance') ? 'ok' : `unexpected: ${stdout.slice(0, 300)}`
+  } catch (error) {
+    const failure = error as { code?: string | number; signal?: string; stderr?: Buffer | string; message?: string }
+    const stderr = typeof failure.stderr === 'string' ? failure.stderr : failure.stderr?.toString() ?? ''
+    return [failure.code !== undefined ? `code=${failure.code}` : '', failure.signal ? `signal=${failure.signal}` : '', (stderr || failure.message || '').slice(0, 600)].filter(Boolean).join(' | ').slice(0, 900)
+  }
+}
+
+function builtinUsable(executable: string): boolean { return probeBuiltin(executable) === 'ok' }
+
+export interface Music21Diagnostics {
+  cwd: string; platform: string; arch: string; node: string; osRelease: string | null
+  binaries: Array<{ path: string; exists: boolean; probe: string }>
+  python: Array<{ python: string; pythonPath: string | null; usable: boolean }>
+  chosen: { executable: string; args: string[]; pythonPath: string | null }
+}
+
+export function diagnoseMusic21(projectRoot: string = process.cwd()): Music21Diagnostics {
+  const binaries = [path.join(projectRoot, 'dist', 'python', 'analyze'), path.join(projectRoot, 'vendor', 'music21-analyze')]
+    .map(binary => ({ path: binary, exists: existsSync(binary), probe: existsSync(binary) ? probeBuiltin(binary) : 'missing' }))
+  const venv = path.join(projectRoot, '.venv-music21', 'bin', 'python')
+  const standalone = path.join(projectRoot, '.python-runtime', 'python', 'bin', 'python3')
+  const python = [venv, standalone, 'python3'].map(candidate => ({ python: candidate, pythonPath: null as string | null, usable: existsSync(candidate) || candidate === 'python3' ? usable({ python: candidate }) : false }))
+  const parser = resolveMusic21Parser(projectRoot)
+  let osRelease: string | null = null
+  try { osRelease = readFileSync('/etc/os-release', 'utf8').slice(0, 400) } catch { osRelease = null }
+  return {
+    cwd: projectRoot, platform: process.platform, arch: process.arch, node: process.version, osRelease,
+    binaries, python, chosen: { executable: parser.executable, args: parser.args, pythonPath: parser.pythonPath ?? null },
+  }
 }
 
 export function resolveMusic21Parser(projectRoot: string = process.cwd()): Music21Parser {
