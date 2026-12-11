@@ -239,11 +239,27 @@ function AnalysisWorkspace({ isStudent }: { isStudent: boolean }) {
     void analyze({ mode: 'image', file })
   }
 
+  const keyLabel = result
+    ? musicTerm(result.music21
+      ? result.music21.estimatedKey?.name ?? (result.music21.declaredKeys.join(' → ') || result.key)
+      : result.key)
+    : '未识别'
+  // 和声色彩需要按时间切片，只有深度解析给得出；基础解析留空时说明原因，避免看起来像识别失败。
+  const chordLabel = result
+    ? musicTerm(result.chordColor) !== '未识别'
+      ? musicTerm(result.chordColor)
+      : result.music21
+        ? '未识别'
+        : result.provenance === 'image-model'
+          ? '谱图不含时值，需上传 MusicXML 才能分析'
+          : '基础解析不含和声切片，需上传 MusicXML'
+    : '未识别'
+
   const metrics = result
     ? [
-        { icon: KeyRound, label: '调式调性', value: musicTerm(result.music21 ? result.music21.estimatedKey?.name : result.key) },
+        { icon: KeyRound, label: '调式调性', value: keyLabel },
         { icon: AudioLines, label: '音域跨度', value: result.range ?? '未识别' },
-        { icon: Palette, label: '和弦色彩倾向', value: musicTerm(result.chordColor) },
+        { icon: Palette, label: '和弦色彩倾向', value: chordLabel },
         ...(result.music21 ? [
           { icon: Music2, label: '声部数', value: String(result.music21.partCount) },
           { icon: Hash, label: '休止符数', value: String(result.music21.restCount) },

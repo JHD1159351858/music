@@ -22,6 +22,25 @@ test('MusicXML key signature without a mode does not assume a major key', () => 
   const result = parseNotation('<score-partwise><part><measure><attributes><key><fifths>0</fifths></key></attributes><note><pitch><step>A</step><octave>4</octave></pitch></note></measure></part></score-partwise>')
   assert.equal(result.key, null)
 })
+test('basic MusicXML parsing infers a minor key from pitch content when the mode is missing', () => {
+  const notes = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'A', 'E', 'A'].map(step => `<note><pitch><step>${step}</step><octave>4</octave></pitch></note>`).join('')
+  const result = parseNotation(`<score-partwise><part><measure><attributes><key><fifths>0</fifths></key></attributes>${notes}</measure></part></score-partwise>`)
+  assert.equal(result.key, 'a小调')
+  assert.ok(result.warnings.some(warning => warning.includes('大/小调由音高分布推断')))
+})
+test('basic parsing infers the tonic when the score carries no key signature at all', () => {
+  const notes = ['D', 'E', 'F', 'G', 'A', 'B', 'C', 'D', 'A', 'D'].map(step => `<note><pitch><step>${step}</step><octave>4</octave></pitch></note>`).join('')
+  const result = parseNotation(`<score-partwise><part><measure>${notes}</measure></part></score-partwise>`)
+  assert.equal(result.key, 'd小调')
+  assert.ok(result.warnings.some(warning => warning.includes('未标注调号')))
+})
+test('image analysis without a key field infers the key from transcribed notes', () => {
+  const notes = ['C', 'D', 'E', 'F', 'G', 'A', 'B', 'C'].map(step => ({ step, octave: 4, alter: 0 }))
+  const result = normalizeImageAnalysis({ notes })
+  assert.equal(result.key, 'C大调')
+  assert.ok(result.warnings.some(warning => warning.includes('音高分布推断')))
+  assert.equal(normalizeImageAnalysis({ notes: [{ step: 'C', octave: 4 }] }).key, null)
+})
 test('ABC tied accidental keeps its pitch across a measure boundary', () => {
   assert.deepEqual(parseNotation('X:1\nK:C\n^F-|F').pitchSequence?.map(note => note.midi), [66, 66])
 })

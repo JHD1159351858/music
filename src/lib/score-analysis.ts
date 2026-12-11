@@ -40,6 +40,44 @@ function text(value: unknown): string | null {
   return raw && !['null', '未识别', '未知'].includes(raw) ? raw.slice(0, 1600) : null
 }
 function midi(pitch: Pitch): number { return (pitch.octave + 1) * 12 + semitones[pitch.step] + pitch.alter }
+// Krumhansl-Kessler 调性剖面：基础解析（无 music21）靠它从音高分布推断调式调性，
+// 只在谱面未标注或缺失调式时兜底，结论一律写入 warnings 说明是推断值。
+const majorProfile = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+const minorProfile = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+const tonicNames = {
+  major: ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'],
+  minor: ['c', 'c♯', 'd', 'e♭', 'e', 'f', 'f♯', 'g', 'g♯', 'a', 'b♭', 'b'],
+}
+interface KeyEstimate { mode: 'major' | 'minor'; tonic: number; score: number }
+function correlation(values: number[], template: number[]): number {
+  const size = values.length
+  const meanValue = values.reduce((total, value) => total + value, 0) / size
+  const meanTemplate = template.reduce((total, value) => total + value, 0) / size
+  let numerator = 0, valueVariance = 0, templateVariance = 0
+  for (let index = 0; index < size; index++) {
+    const left = values[index] - meanValue, right = template[index] - meanTemplate
+    numerator += left * right; valueVariance += left * left; templateVariance += right * right
+  }
+  return valueVariance && templateVariance ? numerator / Math.sqrt(valueVariance * templateVariance) : 0
+}
+function estimateKey(pitches: Pitch[]): KeyEstimate | null {
+  if (pitches.length < 6) return null
+  const counts = new Array<number>(12).fill(0)
+  for (const pitch of pitches) counts[((midi(pitch) % 12) + 12) % 12]++
+  let best: KeyEstimate | null = null
+  for (let tonic = 0; tonic < 12; tonic++) {
+    for (const mode of ['major', 'minor'] as const) {
+      // 把候选主音旋到模板第 0 位再做相关：relative[i] 是主音上方第 i 个半音的权重。
+      const relative = counts.map((_, index) => counts[(index + tonic) % 12])
+      const score = correlation(relative, mode === 'major' ? majorProfile : minorProfile)
+      if (!best || score > best.score) best = { mode, tonic, score }
+    }
+  }
+  return best
+}
+function keyEstimateLabel(estimate: KeyEstimate): string {
+  return `${tonicNames[estimate.mode][estimate.tonic]}${estimate.mode === 'major' ? '大调' : '小调'}`
+}
 function noteName(pitch: Pitch): string { return `${pitch.step}${pitch.alter > 0 ? '♯'.repeat(pitch.alter) : '♭'.repeat(-pitch.alter)}${pitch.octave}` }
 function setMetrics(result: AnalysisResult, pitches: Pitch[]) {
   if (pitches.some(pitch => midi(pitch) < 0 || midi(pitch) > 127)) throw new Error('音高超出可解析范围')
@@ -64,12 +102,16 @@ function xmlAnalysis(input: string): AnalysisResult {
   result.composer = text(creator)
   const pitches: Pitch[] = []
   const keys = new Set<string>()
+  const fifthsSeen = new Set<number>()
   for (const part of array(root.part)) for (const measure of array(object(part).measure)) {
     const key = object(object(object(measure).attributes).key)
     if (key.fifths !== undefined) {
       const fifths = Number(key.fifths)
       const mode = text(key.mode)
-      if (mode && Number.isInteger(fifths) && fifths >= -7 && fifths <= 7 && ['minor', 'major'].includes(mode)) keys.add(`${(mode === 'minor' ? minorKeys : majorKeys)[fifths + 7]}${mode === 'minor' ? '小调' : '大调'}`)
+      if (Number.isInteger(fifths) && fifths >= -7 && fifths <= 7) {
+        fifthsSeen.add(fifths)
+        if (mode && ['minor', 'major'].includes(mode)) keys.add(`${(mode === 'minor' ? minorKeys : majorKeys)[fifths + 7]}${mode === 'minor' ? '小调' : '大调'}`)
+      }
     }
     for (const value of array(object(measure).note)) {
       const note = object(value)
@@ -82,6 +124,18 @@ function xmlAnalysis(input: string): AnalysisResult {
     }
   }
   result.key = keys.size === 1 ? [...keys][0] : keys.size > 1 ? [...keys].join(' → ') : null
+  if (!result.key) {
+    const estimate = estimateKey(pitches)
+    if (estimate && fifthsSeen.size === 1) {
+      // 调号明确但缺 <mode>：只借 Krumhansl 判大小调，音名仍按调号拼写，避免出现 E♭大调写成 D♯大调。
+      const fifths = [...fifthsSeen][0]
+      result.key = `${(estimate.mode === 'minor' ? minorKeys : majorKeys)[fifths + 7]}${estimate.mode === 'minor' ? '小调' : '大调'}`
+      result.warnings.push('谱面只标注调号未标注调式，大/小调由音高分布推断。')
+    } else if (estimate) {
+      result.key = keyEstimateLabel(estimate)
+      result.warnings.push('谱面未标注调号，调式调性由音高分布推断，仅供参考。')
+    }
+  }
   setMetrics(result, pitches)
   result.summary = pitches.length ? `从 MusicXML 实际读取 ${pitches.length} 个有音高的谱面音符，休止符不计入；反复段落不展开。` : '未识别到有音高的音符。'
   result.warnings.push('音高走向按声部与谱面顺序展示，多声部不代表单一旋律时间线。和弦色彩及未标注背景不作推断。')
@@ -162,6 +216,14 @@ export function normalizeImageAnalysis(value: unknown): AnalysisResult {
   if (checked.success && checked.data.length) {
     try { setMetrics(result, checked.data) }
     catch { result.noteCount = null; result.range = null; result.pitchHistogram = null; result.pitchSequence = null }
+  }
+  if (!result.key && checked.success) {
+    // 图片识别只给音高、没有调号与调式字段，调性靠抄录音符推断，比直接留空可复核。
+    const estimate = estimateKey(checked.data)
+    if (estimate) {
+      result.key = keyEstimateLabel(estimate)
+      result.warnings.push('谱面调号未识别，调式调性由模型抄录的音高分布推断，仅供参考。')
+    }
   }
   result.warnings.push('图片结果来自模型逐音识别，可能遗漏或误读，请结合原谱复核；无法识别的指标显示未识别，不采用模型估计总数。')
   return result
