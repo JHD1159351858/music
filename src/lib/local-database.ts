@@ -317,6 +317,11 @@ class LocalQuery implements PromiseLike<QueryResult> {
     }
     return this
   }
+  filter(column: string, operator: string, value: string): this {
+    if (operator !== 'cs') throw new Error(`Unsupported database filter: ${operator}`)
+    const items = JSON.parse(value) as Record<string, unknown>[]
+    return this.contains(column, Array.isArray(items) ? items : [items])
+  }
   ilike(column: string, value: string): this { this.filters.push({ sql: `LOWER(${identifier(column)}) LIKE LOWER(?)`, values: [value] }); return this }
   gte(column: string, value: unknown): this { this.filters.push({ sql: `${identifier(column)} >= ?`, values: [encode(value)] }); return this }
   lte(column: string, value: unknown): this { this.filters.push({ sql: `${identifier(column)} <= ?`, values: [encode(value)] }); return this }

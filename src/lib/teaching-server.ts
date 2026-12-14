@@ -53,6 +53,10 @@ export function teacher(user: TeachingProfile) {
   if (user.role !== 'teacher') throw new ApiError('仅教师可执行此操作', 403)
 }
 export type TeachingClient = ReturnType<typeof createSupabaseServer>
+// supabase-js 的 contains() 会把 jsonb 入参二次序列化，该实例直接报 invalid input syntax for type json。
+export function pageReferenceFilter(fileId: string): string {
+  return JSON.stringify([{ file_id: fileId }])
+}
 export async function getTask(supabase: TeachingClient, id: string): Promise<PracticeTask> {
   const { data, error } = await supabase.from('tasks').select('*').eq('id', id).maybeSingle()
   dbCheck(error)
@@ -147,7 +151,7 @@ async function validateUploadedScoreFile(supabase: TeachingClient, user: Teachin
   if (receiptType && (user.role !== 'student' || receiptType !== 'application/pdf' || verifyScoreUploadReceipt(page.upload_receipt, { fileId, ownerId: user.id, purpose: 'score-pdf' }))) return receiptType
   const [legacy, paged] = await Promise.all([
     supabase.from('scores').select('file_type').eq('file_id', fileId).eq('owner_id', user.id).limit(1),
-    supabase.from('scores').select('pages').contains('pages', [{ file_id: fileId }]).eq('owner_id', user.id).limit(1),
+    supabase.from('scores').select('pages').filter('pages', 'cs', pageReferenceFilter(fileId)).eq('owner_id', user.id).limit(1),
   ])
   dbCheck(legacy.error)
   dbCheck(paged.error)
@@ -175,7 +179,7 @@ export async function validateFileReference(supabase: TeachingClient, user: Teac
     // 旧文件没有上传者信息，只兼容已由本人持有的数据库引用。
     const references = await Promise.all([
       supabase.from('scores').select('id').eq('file_id', fileId).eq('owner_id', user.id).limit(1),
-      supabase.from('scores').select('id').contains('pages', [{ file_id: fileId }]).eq('owner_id', user.id).limit(1),
+      supabase.from('scores').select('id').filter('pages', 'cs', pageReferenceFilter(fileId)).eq('owner_id', user.id).limit(1),
       supabase.from('practice_records').select('id').eq('audio_file_id', fileId).eq('user_id', user.id).limit(1),
       supabase.from('submissions').select('id').eq('audio_file_id', fileId).eq('student_id', user.id).limit(1),
       supabase.from('submissions').select('id').eq('video_file_id', fileId).eq('student_id', user.id).limit(1),
@@ -195,7 +199,7 @@ export async function canAccessTeachingFile(supabase: TeachingClient, user: Teac
   if (user.role !== 'teacher') records = records.eq('user_id', user.id)
   const [scores, pageScores, coverScores, practice, musicians] = await Promise.all([
     supabase.from('scores').select('*').eq('file_id', fileId),
-    supabase.from('scores').select('*').contains('pages', [{ file_id: fileId }]),
+    supabase.from('scores').select('*').filter('pages', 'cs', pageReferenceFilter(fileId)),
     supabase.from('scores').select('*').eq('cover_file_id', fileId), records.limit(1),
     supabase.from('map_musicians').select('id').eq('avatar_file_id', fileId).limit(1),
   ])

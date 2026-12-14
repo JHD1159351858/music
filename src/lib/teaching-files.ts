@@ -1,4 +1,4 @@
-import { ApiError, dbCheck, type TeachingClient } from './teaching-server'
+import { ApiError, dbCheck, pageReferenceFilter, type TeachingClient } from './teaching-server'
 import { deleteCozeFile, getCozeFileUrl } from './coze-files'
 import { deleteLocalFile, getLocalFileUrl, LocalFileError } from './local-files'
 import { getScorePages, scorePageFileIds, type ScoreFiles } from './score-pages'
@@ -12,16 +12,29 @@ interface SubmissionFiles extends PracticeFile {
 }
 
 export async function removeUnusedTeachingFile(supabase: TeachingClient, fileId: string): Promise<boolean> {
+  const probes = [
+    { table: 'scores', column: 'file_id' },
+    { table: 'scores', column: 'pages' },
+    { table: 'scores', column: 'cover_file_id' },
+    { table: 'practice_records', column: 'audio_file_id' },
+    { table: 'submissions', column: 'audio_file_id' },
+    { table: 'submissions', column: 'video_file_id' },
+    { table: 'map_musicians', column: 'avatar_file_id' },
+  ]
   const references = await Promise.all([
     supabase.from('scores').select('id').eq('file_id', fileId).limit(1),
-    supabase.from('scores').select('id').contains('pages', [{ file_id: fileId }]).limit(1),
+    supabase.from('scores').select('id').filter('pages', 'cs', pageReferenceFilter(fileId)).limit(1),
     supabase.from('scores').select('id').eq('cover_file_id', fileId).limit(1),
     supabase.from('practice_records').select('id').eq('audio_file_id', fileId).limit(1),
     supabase.from('submissions').select('id').eq('audio_file_id', fileId).limit(1),
     supabase.from('submissions').select('id').eq('video_file_id', fileId).limit(1),
     supabase.from('map_musicians').select('id').eq('avatar_file_id', fileId).limit(1),
   ])
-  for (const reference of references) dbCheck(reference.error)
+  references.forEach((reference, index) => {
+    if (!reference.error) return
+    const probe = probes[index]
+    throw new ApiError(`附件引用检查失败（${probe.table}.${probe.column}）：${reference.error.message}`, 500)
+  })
   if (references.some(reference => reference.data?.length)) return false
   if (fileId.startsWith('local:')) { await deleteLocalFile(fileId); return true }
   if (!fileId.startsWith('coze:')) return false

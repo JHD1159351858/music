@@ -56,6 +56,15 @@ test('JSON page containment locates a file beyond the legacy first page without 
   assert.deepEqual(matches.data, [{ id: 'with-page' }])
 })
 
+test('cs filter used by the server for page references matches the same rows as containment', async () => {
+  const client = createLocalDatabaseClient()
+  const values = { title: '多页曲谱', composer: '作曲家', difficulty: 'beginner', source: 'teacher', owner_id: teacher }
+  await client.from('scores').insert([{ ...values, id: 'with-page', pages: [{ file_id: 'first' }, { file_id: 'second' }] }, { ...values, id: 'other-page', pages: [{ file_id: 'other' }] }])
+  const matches = await client.from('scores').select('id').filter('pages', 'cs', JSON.stringify([{ file_id: 'second' }]))
+  assert.equal(matches.error, null)
+  assert.deepEqual(matches.data, [{ id: 'with-page' }])
+})
+
 test('existing single-file scores survive the additive page column migration', async () => {
   const client = createLocalDatabaseClient()
   await client.from('scores').insert({ id: 'legacy-score', title: '旧琴谱', composer: '作曲家', difficulty: 'beginner', source: 'teacher', owner_id: teacher, file_id: 'old-file', file_type: 'image/png' })
