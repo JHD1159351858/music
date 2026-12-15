@@ -497,18 +497,26 @@ test('multiple score images retain order and every page renews in details, libra
   const score = await created.json() as TeachingScore
   assert.deepEqual(score.pages?.map(page => page.file_id), pages.map(page => page.file_id))
   assert.equal(score.file_id, pages[0].file_id)
+  const detail = await readScore(await request(`/api/scores/${score.id}`, student), context(score.id))
+  assert.equal(detail.status, 200, await detail.clone().text())
+  const fullScore = await detail.json() as TeachingScore
+  assert.deepEqual(fullScore.pages?.map(page => page.file_id), pages.map(page => page.file_id))
+  assert.ok(fullScore.pages?.every(page => page.image_url?.startsWith('/api/files/')))
+  assert.equal(fullScore.image_url, fullScore.pages?.[0].image_url)
   for (const response of [
-    await readScore(await request(`/api/scores/${score.id}`, student), context(score.id)),
     await listScores(await request('/api/scores', student)),
     await listPractice(await request('/api/practice-list', student)),
   ]) {
     assert.equal(response.status, 200, await response.clone().text())
-    const result = await response.json() as TeachingScore | TeachingScore[]
-    const current = Array.isArray(result) ? result[0] : result
+    const current = (await response.json() as TeachingScore[])[0]
     assert.deepEqual(current.pages?.map(page => page.file_id), pages.map(page => page.file_id))
-    assert.ok(current.pages?.every(page => page.image_url?.startsWith('/api/files/')))
+    // 列表只续签封面与首图；整谱链接由详情接口补上。
+    assert.ok(current.pages?.[0].image_url?.startsWith('/api/files/'))
+    assert.ok(current.pages?.slice(1).every(page => page.image_url === null))
     assert.equal(current.image_url, current.pages?.[0].image_url)
   }
+  const listed = await (await listScores(await request('/api/scores?pages=all', student))).json() as TeachingScore[]
+  assert.ok(listed[0].pages?.every(page => page.image_url?.startsWith('/api/files/')))
   const reordered = await editScore(await request(`/api/scores/${score.id}`, student, { user_id: student, pages: [...pages].reverse() }), context(score.id))
   assert.equal(reordered.status, 200)
   const changed = await reordered.json() as TeachingScore

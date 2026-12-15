@@ -11,7 +11,7 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.from('practice_list').select('score:scores(*)').eq('user_id', user.id).order('created_at', { ascending: false })
     dbCheck(error)
     const scores = (data ?? []).map(row => row.score as unknown as TeachingScore | null).filter((score): score is TeachingScore => !!score && canReadScore(user, score))
-    return NextResponse.json(await refreshScoreFiles(scores))
+    return NextResponse.json(await refreshScoreFiles(scores, { pages: 'first' }))
   })
 }
 const listSchema = z.object({ user_id: z.string().min(1), score_id: z.string().min(1) })

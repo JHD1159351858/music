@@ -39,7 +39,7 @@ export async function GET(request: Request) {
       visible.push(...rows.filter(score => canReadScore(user, score) && matchesScoreQuery(score, q ?? '')))
       if (rows.length < batchSize) break
     }
-    return NextResponse.json(await refreshScoreFiles(visible))
+    return NextResponse.json(await refreshScoreFiles(visible, { pages: params.get('pages') === 'all' ? 'all' : 'first' }))
   })
 }
 

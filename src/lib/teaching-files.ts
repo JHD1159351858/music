@@ -1,4 +1,4 @@
-import { ApiError, dbCheck, pageReferenceFilter, type TeachingClient } from './teaching-server'
+import { ApiError, pageReferenceFilter, type TeachingClient } from './teaching-server'
 import { deleteCozeFile, getCozeFileUrl } from './coze-files'
 import { deleteLocalFile, getLocalFileUrl, LocalFileError } from './local-files'
 import { getScorePages, scorePageFileIds, type ScoreFiles } from './score-pages'
@@ -51,17 +51,31 @@ export async function getTeachingFileUrl(fileId: string): Promise<{ fileId: stri
   throw new ApiError('这份旧附件还没有迁入扣子对象存储，请重新上传原文件', 410)
 }
 
+const signedUrlCache = new Map<string, { url: string; expiresAt: number }>()
+const signedUrlCacheLimit = 20000
+
 async function signedUrls(fileIds: (string | null | undefined)[], allowMissing = false): Promise<Map<string, string>> {
   const ids = [...new Set(fileIds.filter((id): id is string => !!id))]
   const urls = new Map<string, string>()
   if (!ids.length) return urls
+  const missing: string[] = []
+  for (const id of ids) {
+    // 只缓存对象存储的签名链接（有效期 7 天）；本地文件删除后必须立刻失效。
+    const hit = id.startsWith('coze:') ? signedUrlCache.get(id) : undefined
+    if (hit && hit.expiresAt - Date.now() > 5 * 60 * 1000) urls.set(id, hit.url)
+    else missing.push(id)
+  }
   let cursor = 0
-  await Promise.all(Array.from({ length: Math.min(4, ids.length) }, async () => {
-    while (cursor < ids.length) {
-      const fileId = ids[cursor++]
+  await Promise.all(Array.from({ length: Math.min(8, missing.length) }, async () => {
+    while (cursor < missing.length) {
+      const fileId = missing[cursor++]!
       try {
         const file = await getTeachingFileUrl(fileId)
         urls.set(fileId, file.url)
+        if (fileId.startsWith('coze:')) {
+          if (signedUrlCache.size >= signedUrlCacheLimit) signedUrlCache.clear()
+          signedUrlCache.set(fileId, { url: file.url, expiresAt: Date.parse(file.expiresAt) })
+        }
       } catch (error: unknown) {
         if (!allowMissing && !(error instanceof ApiError && error.status === 410)) throw error
         urls.set(fileId, '')
@@ -71,12 +85,18 @@ async function signedUrls(fileIds: (string | null | undefined)[], allowMissing =
   return urls
 }
 
-export async function refreshScoreFiles<T extends ScoreFile>(rows: T[]): Promise<T[]> {
-  const urls = await signedUrls(rows.flatMap(scorePageFileIds))
+export interface RefreshScoreOptions {
+  /** 列表页只需要封面与首图；整谱预览、下载、练习页需要全部页面链接。 */
+  pages?: 'all' | 'first'
+}
+
+export async function refreshScoreFiles<T extends ScoreFile>(rows: T[], options: RefreshScoreOptions = {}): Promise<T[]> {
+  const firstPageOnly = options.pages === 'first'
+  const urls = await signedUrls(rows.flatMap(row => firstPageOnly ? scorePageFileIds(row).slice(0, 1) : scorePageFileIds(row)))
   const covers = await signedUrls(rows.map(row => row.cover_file_id), true)
   if (!urls.size && !covers.size && !rows.some(row => Object.prototype.hasOwnProperty.call(row, 'cover_file_id'))) return rows
   return rows.map((row) => {
-    const pages = getScorePages(row).map(page => ({ ...page, image_url: page.file_id ? urls.get(page.file_id)! : page.image_url }))
+    const pages = getScorePages(row).map(page => ({ ...page, image_url: page.file_id ? urls.get(page.file_id) ?? null : page.image_url }))
     return { ...row, ...(row.file_id ? { image_url: urls.get(row.file_id)! } : {}), ...(row.pages?.length ? { pages } : {}), ...(Object.prototype.hasOwnProperty.call(row, 'cover_file_id') ? { cover_url: row.cover_file_id ? covers.get(row.cover_file_id) || null : null } : {}) }
   })
 }

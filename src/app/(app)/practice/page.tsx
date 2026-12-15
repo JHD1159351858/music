@@ -76,7 +76,35 @@ function PracticeContent() {
   const [deleting, setDeleting] = useState<Score | null>(null)
   const [deletingRecord, setDeletingRecord] = useState<PracticeRecord | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
+  const [previewBusy, setPreviewBusy] = useState(false)
   const isTeacher = user?.role === 'teacher'
+
+  // 曲库列表只带封面与首图链接，整谱在预览或编辑时才按需拉取。
+  async function loadFullScore(score: Score): Promise<Score> {
+    if (!user) return score
+    return api<Score>(`/api/scores/${encodeURIComponent(score.id)}?user_id=${encodeURIComponent(user.id)}`)
+  }
+
+  async function openPreview(score: Score) {
+    if (!user || previewBusy) return
+    setPreviewBusy(true)
+    try {
+      setPreview(await loadFullScore(score))
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : '琴谱加载失败，请重试')
+    } finally {
+      setPreviewBusy(false)
+    }
+  }
+
+  async function openEditor(score: Score | null) {
+    if (!score) return setEditor({ score })
+    try {
+      setEditor({ score: await loadFullScore(score) })
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : '琴谱加载失败，请重试')
+    }
+  }
   const activeTab = ['queue', 'history', ...(!isTeacher ? ['personal'] : [])].includes(searchParams.get('tab') ?? '') ? searchParams.get('tab')! : 'library'
 
   const load = useCallback(async () => {
@@ -163,7 +191,7 @@ function PracticeContent() {
     <div className="repertoire-page @container min-w-0 space-y-6">
       <header className="repertoire-header">
         <div><p className="mb-2 text-xs tracking-[0.24em] text-primary">REPERTOIRE & PRACTICE</p><h1 className="font-serif text-3xl font-semibold text-foreground">曲库选谱</h1><p className="mt-2 text-sm text-muted-foreground">{isTeacher ? '整理课堂曲目，为每次练习留下一份清晰指引。' : '挑一首心仪的曲子，让今天的练习从这里开始。'}</p></div>
-        <div className="flex flex-wrap gap-2"><Button onClick={() => setEditor({ score: null })} className="gap-2"><Upload className="h-4 w-4" />{isTeacher ? '上传 / 批量上传' : '上传个人琴谱'}</Button>{!isTeacher && <Button asChild variant="outline" className="gap-2"><a href="https://imslp.org" target="_blank" rel="noopener noreferrer">查询曲库<ExternalLink className="h-4 w-4" /></a></Button>}</div>
+        <div className="flex flex-wrap gap-2"><Button onClick={() => void openEditor(null)} className="gap-2"><Upload className="h-4 w-4" />{isTeacher ? '上传 / 批量上传' : '上传个人琴谱'}</Button>{!isTeacher && <Button asChild variant="outline" className="gap-2"><a href="https://imslp.org" target="_blank" rel="noopener noreferrer">查询曲库<ExternalLink className="h-4 w-4" /></a></Button>}</div>
       </header>
       {!loading && activeTab !== 'history' && <div className="score-overview">
         {!error && <ScoreAtlas scope={activeTab === 'personal' ? '个人琴谱' : activeTab === 'queue' ? '我要练' : '琴谱库'}
@@ -212,11 +240,11 @@ function PracticeContent() {
                   <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 pointer-coarse:[&_button]:min-h-11 pointer-coarse:[&_a]:min-h-11 pointer-coarse:[&_button]:min-w-11">
                     <Button asChild size="sm" className="flex-1 gap-1.5"><Link href={sessionHref(score.id)}><Play className="h-3.5 w-3.5" />{isTeacher ? '试练' : '开始练习'}</Link></Button>
                     <Button variant="outline" size="sm" disabled={busyId === score.id} onClick={() => void toggleQueue(score)} className="gap-1.5">{queuedIds.has(score.id) ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}{queuedIds.has(score.id) ? '移出列表' : '我要练'}</Button>
-                    <Button variant="ghost" size="icon" onClick={() => setPreview(score)} aria-label={`查看${score.title}`}><Eye className="h-4 w-4" /></Button>
+                    <Button variant="ghost" size="icon" disabled={previewBusy} onClick={() => void openPreview(score)} aria-label={`查看${score.title}`}><Eye className="h-4 w-4" /></Button>
                     <ScoreDownloadButton score={score} compact />
                   </div>
                   {score.owner_id === user.id && canOrganize && <MoveScore score={score} names={folders} onMove={moved} />}
-                  {score.owner_id === user.id && <div className="mt-3 flex gap-4 border-t border-border pt-3"><button onClick={() => setEditor({ score })} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary"><Pencil className="h-3.5 w-3.5" />编辑 / 替换文件</button><button onClick={() => setDeleting(score)} className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" />删除</button></div>}
+                  {score.owner_id === user.id && <div className="mt-3 flex gap-4 border-t border-border pt-3"><button onClick={() => void openEditor(score)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary"><Pencil className="h-3.5 w-3.5" />编辑 / 替换文件</button><button onClick={() => setDeleting(score)} className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" />删除</button></div>}
                 </div>
               </article>)}
               {!filtered.length && <div className="col-span-full rounded-lg border border-dashed border-border py-16 text-center"><ListMusic className="mx-auto mb-4 h-9 w-9 text-primary/50" /><p className="text-sm text-muted-foreground">{catalog.length ? '没有符合当前筛选的曲目，请调整搜索或筛选条件。' : activeTab === 'queue' ? '还没有待练曲目，在琴谱库点击「我要练」或上传个人琴谱即可加入。' : activeTab === 'personal' ? '暂无匹配的个人琴谱，可上传谱图开始练习。' : '暂无匹配的琴谱。'}</p>{activeTab === 'queue' && <Button variant="link" onClick={() => router.replace(libraryHref('library'))}>前往琴谱库</Button>}</div>}

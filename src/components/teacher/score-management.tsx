@@ -52,6 +52,16 @@ function ScoreManagementContent() {
   const [deleting, setDeleting] = useState<Score | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
 
+  // 列表只带封面与首图链接，整谱在预览时按需拉取。
+  async function openPreview(score: Score) {
+    if (!user) return
+    try {
+      setPreview(await teachingApi<Score>(`/api/scores/${encodeURIComponent(score.id)}?user_id=${encodeURIComponent(user.id)}`))
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : '琴谱加载失败，请重试')
+    }
+  }
+
   const load = useCallback(async () => {
     if (!user) return
     setLoading(true)
@@ -87,11 +97,16 @@ function ScoreManagementContent() {
     (publication === 'all' || score.published === (publication === 'published'))
   ), [scores, folder, query, category, scoreType, period, scoreStyle, publication])
 
-  function selectScore(score: Score) {
-    if (editorSaving) return
-    setEditor(current => current?.score.id === score.id ? current : { score, revision: 0 })
+  async function selectScore(score: Score) {
+    if (!user || editorSaving) return
     setPanelExpanded(true)
     if (window.matchMedia('(max-width: 1279px)').matches) requestAnimationFrame(() => document.getElementById('teacher-score-editor')?.scrollIntoView({ block: 'start' }))
+    if (editor?.score.id === score.id) return
+    try {
+      setEditor({ score: await teachingApi<Score>(`/api/scores/${encodeURIComponent(score.id)}?user_id=${encodeURIComponent(user.id)}`), revision: 0 })
+    } catch (cause: unknown) {
+      setError(cause instanceof Error ? cause.message : '琴谱加载失败，请重试')
+    }
   }
 
   function savedScore(saved?: Score) {
@@ -124,12 +139,12 @@ function ScoreManagementContent() {
   }
 
   const columns: AdminColumn<Score>[] = [
-    { key: 'title', label: '曲目 / 作曲家', render: score => <button type="button" data-score-selected={editor?.score.id === score.id} aria-label={`编辑琴谱${score.title}`} aria-pressed={editor?.score.id === score.id} disabled={editorSaving} onClick={() => selectScore(score)} className="flex min-w-36 max-w-60 items-center gap-3 rounded-md text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"><div className="aspect-video w-16 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><ScoreCover score={score} /></div><div className="min-w-0"><p className="truncate font-medium">{score.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{score.composer}</p><p className="mt-1 hidden text-[10px] text-muted-foreground 2xl:block">上传于 {teachingDate(score.created_at)}</p></div></button> },
+    { key: 'title', label: '曲目 / 作曲家', render: score => <button type="button" data-score-selected={editor?.score.id === score.id} aria-label={`编辑琴谱${score.title}`} aria-pressed={editor?.score.id === score.id} disabled={editorSaving} onClick={() => void selectScore(score)} className="flex min-w-36 max-w-60 items-center gap-3 rounded-md text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-60"><div className="aspect-video w-16 shrink-0 overflow-hidden rounded-md border border-border bg-muted"><ScoreCover score={score} /></div><div className="min-w-0"><p className="truncate font-medium">{score.title}</p><p className="mt-1 truncate text-xs text-muted-foreground">{score.composer}</p><p className="mt-1 hidden text-[10px] text-muted-foreground 2xl:block">上传于 {teachingDate(score.created_at)}</p></div></button> },
     { key: 'category', label: '类型 / 时期 / 风格', render: score => <div className="min-w-20 text-xs leading-5"><p>{categories[score.category]} · {scoreClassificationValue(SCORE_TYPES, score.score_type) ?? '类型未设置'}</p><p className="text-muted-foreground">{scoreClassificationValue(SCORE_PERIODS, score.period) ?? '时期未设置'} · {score.score_style ? `风格 ${score.score_style}` : '风格未设置'}</p></div> },
     { key: 'published', label: '发布状态', render: score => <Badge variant={score.published ? 'default' : 'secondary'}>{score.published ? '已发布' : '未发布'}</Badge> },
     { key: 'folder', label: '文件夹', render: score => <MoveScore score={score} names={folders} onMove={(id, name) => setScores(rows => rows.map(row => row.id === id ? { ...row, folder_name: name } : row))} /> },
     { key: 'classes', label: '可见班级', render: score => <span className="inline-block min-w-16 max-w-28 text-xs leading-5">{score.target_classes?.length ? score.target_classes.join('、') : '全部班级'}</span> },
-    { key: 'actions', label: '操作', render: score => <div className="flex items-center gap-0.5"><Button size="icon" variant="ghost" aria-label={`编辑${score.title}`} disabled={editorSaving || busyId === score.id} onClick={() => selectScore(score)}><Pencil className="size-3.5" /></Button><ScoreDownloadButton score={score} compact /><DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`${score.title}的更多操作`} disabled={editorSaving || busyId === score.id}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => setPreview(score)}><Eye className="size-4" />查看琴谱</DropdownMenuItem><DropdownMenuItem onSelect={() => void changePublication(score)}>{score.published ? '取消发布' : '发布琴谱'}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setDeleting(score)}><Trash2 className="size-4" />删除琴谱</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
+    { key: 'actions', label: '操作', render: score => <div className="flex items-center gap-0.5"><Button size="icon" variant="ghost" aria-label={`编辑${score.title}`} disabled={editorSaving || busyId === score.id} onClick={() => void selectScore(score)}><Pencil className="size-3.5" /></Button><ScoreDownloadButton score={score} compact /><DropdownMenu><DropdownMenuTrigger asChild><Button size="icon" variant="ghost" aria-label={`${score.title}的更多操作`} disabled={editorSaving || busyId === score.id}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem onSelect={() => void openPreview(score)}><Eye className="size-4" />查看琴谱</DropdownMenuItem><DropdownMenuItem onSelect={() => void changePublication(score)}>{score.published ? '取消发布' : '发布琴谱'}</DropdownMenuItem><DropdownMenuSeparator /><DropdownMenuItem variant="destructive" onSelect={() => setDeleting(score)}><Trash2 className="size-4" />删除琴谱</DropdownMenuItem></DropdownMenuContent></DropdownMenu></div> },
   ]
 
   if (!user) return null

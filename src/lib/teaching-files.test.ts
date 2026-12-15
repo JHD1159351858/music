@@ -45,7 +45,7 @@ test('Coze 文件缺少桶配置时返回 503，不返回过期链接', async t 
   await assert.rejects(refreshSubmissionFiles([{ practice_records: { audio_file_id: fileId, audio_url: '/expired.webm' } }]), unavailable)
 })
 
-test('通过 Coze SDK 续签提交音视频及关联记录，去重且最多四个并发请求', async t => {
+test('通过 Coze SDK 续签提交音视频及关联记录，去重且限制并发请求', async t => {
   const bucket = await mockCozeBucket(t)
   const [a1, v1, a2, v2, a3, a4] = await Promise.all(['a1.webm', 'v1.mp4', 'a2.webm', 'v2.mp4', 'a3.webm', 'a4.webm'].map(name =>
     uploadCozeFile(Buffer.from(name), name, name.endsWith('.mp4') ? 'video/mp4' : 'audio/webm', 'student')))
@@ -57,7 +57,7 @@ test('通过 Coze SDK 续签提交音视频及关联记录，去重且最多四�
   const refreshed = await refreshSubmissionFiles(rows)
   assert.equal(bucket.signatures.length, 6)
   assert.equal(new Set(bucket.signatures).size, 6)
-  assert.ok(bucket.peak > 1 && bucket.peak <= 4)
+  assert.ok(bucket.peak > 1 && bucket.peak <= 8)
   assert.equal(refreshed[0].audio_url, `https://signed.invalid/${a1.slice(5)}`)
   assert.equal(refreshed[0].video_url, `https://signed.invalid/${v1.slice(5)}`)
   assert.equal(refreshed[1].practice_records?.audio_url, `https://signed.invalid/${a3.slice(5)}`)
