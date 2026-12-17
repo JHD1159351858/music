@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { ChatPanel } from '@/components/chat-panel'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { savePracticeDraft, type PracticeSaveDraft } from '@/components/practice/practice-save'
+import { RECORDING_LIMIT_LABEL, RECORDING_MAX_BYTES, uploadPracticeRecording } from '@/components/practice/practice-recording-upload'
 import { ScoreViewport, type ScoreViewportPage } from '@/components/practice/score-viewport'
 import { usePersonalPdfPages } from '@/components/practice/use-personal-pdf-pages'
 import { inkEndpoint, type ScoreTool } from '@/lib/score-strokes'
@@ -25,6 +26,9 @@ import { createPracticeSoundMonitor, type PracticeSoundMonitor } from '@/compone
 
 type MicStatus = 'idle' | 'preparing' | 'recording' | 'denied' | 'stopped'
 const pad = (n: number) => String(n).padStart(2, '0')
+function recordingSizeLabel(bytes: number): string {
+  return bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)}KB` : `${(bytes / (1024 * 1024)).toFixed(1)}MB`
+}
 
 async function jsonResponse<T>(res: Response): Promise<T> {
   const data: unknown = await res.json()
@@ -56,6 +60,8 @@ function PracticeSession() {
   const [saving, setSaving] = useState(false)
   const [ended, setEnded] = useState(false)
   const [saveError, setSaveError] = useState('')
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null)
+  const [recordedBytes, setRecordedBytes] = useState(0)
   const [scoreView, setScoreView] = useState(INITIAL_SCORE_VIEW)
   const [rightScoreView, setRightScoreView] = useState(INITIAL_SCORE_VIEW)
   const [tool, setTool] = useState<ScoreTool>('read')
@@ -82,6 +88,8 @@ function PracticeSession() {
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const recordedBytesRef = useRef(0)
+  const finishRef = useRef<(() => Promise<void>) | null>(null)
   const micGenerationRef = useRef(0)
   const pausedRef = useRef(false)
   const endedRef = useRef(false)
@@ -142,6 +150,7 @@ function PracticeSession() {
     window.dispatchEvent(new Event('zhiyin:practice-start'))
     requestingMic.current = true
     const generation = ++micGenerationRef.current
+    if (!chunksRef.current.length) { recordedBytesRef.current = 0; setRecordedBytes(0) }
     setMic('preparing')
     setMicError('')
     let context: AudioContext | null = null
@@ -164,7 +173,16 @@ function PracticeSession() {
       const preferred = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported(type))
       const recorder = preferred ? new MediaRecorder(stream, { mimeType: preferred }) : new MediaRecorder(stream)
       recorderRef.current = recorder
-      recorder.ondataavailable = (event: BlobEvent) => { if (event.data.size) chunksRef.current.push(event.data) }
+      recorder.ondataavailable = (event: BlobEvent) => {
+        if (!event.data.size) return
+        chunksRef.current.push(event.data)
+        recordedBytesRef.current += event.data.size
+        setRecordedBytes(recordedBytesRef.current)
+        if (recordedBytesRef.current > RECORDING_MAX_BYTES && !endedRef.current && !savingRef.current) {
+          toast.warning(`录音已达单次上限 ${RECORDING_LIMIT_LABEL}，正在自动结束并保存`)
+          void finishRef.current?.()
+        }
+      }
       recorder.onerror = () => {
         soundMonitor.current?.close()
         setSound('unavailable')
@@ -306,11 +324,8 @@ function PracticeSession() {
     try {
       await captureRecording()
       const recordId = await savePracticeDraft(saveDraftRef.current, async (blob) => {
-        const body = new FormData()
         const extension = blob.type.includes('mp4') ? 'm4a' : 'webm'
-        body.append('file', new File([blob], `practice_${clock.recordId}.${extension}`, { type: blob.type }))
-        body.append('user_id', user.id)
-        return jsonResponse<{ url: string; fileId: string }>(await fetch('/api/upload', { method: 'POST', body }))
+        return uploadPracticeRecording(blob, { userId: user.id, filename: `practice_${clock.recordId}.${extension}`, onProgress: setUploadPercent })
       }, async (audio) => jsonResponse<{ id: string }>(await fetch('/api/practice', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: clock.recordId, user_id: user.id, task_id: taskId, score_id: score.id, piece_title: score.title, source: score.source,
@@ -323,8 +338,10 @@ function PracticeSession() {
       toast.error('存档未完成，录音保留在当前页面，可重试保存')
       savingRef.current = false
       setSaving(false)
+      setUploadPercent(null)
     }
   }
+  finishRef.current = finish
 
   const toggleScoreFocus = () => {
     setScoreFocused((focused) => !focused)
@@ -423,8 +440,8 @@ function PracticeSession() {
       {!scoreFocused && micError && !ended && <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-card px-5 py-2"><p className="text-xs text-muted-foreground">{micError}</p><Button size="sm" variant="outline" onClick={() => void startMic()} className="shrink-0 gap-2"><RotateCcw className="h-3.5 w-3.5" />启用录音</Button></div>}
       {saveError && <div role="alert" className="shrink-0 border-t border-destructive/30 bg-destructive/5 px-5 py-3 text-sm text-destructive">存档未完成：{saveError}。练习已停止计时，录音仍保留在当前页面，请点击「重试保存」。</div>}
       <footer className={`concert-practice-footer ${scoreFocused ? 'hidden' : 'flex'} shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card px-4 py-3 md:px-6 md:max-xl:landscape:py-2! pointer-coarse:[&_button]:min-h-11`}>
-        <div className="flex items-center gap-5"><div><p className="text-[10px] tracking-wider text-muted-foreground">有效练习时长</p><div role="timer" aria-label="有效练习时长" className="font-mono text-3xl font-semibold tabular-nums tracking-wide text-primary">{time}</div></div><div className="space-y-1"><p className="flex items-center gap-2 text-sm">{mic === 'recording' && !ended ? <><span className={`h-2 w-2 rounded-full ${paused ? 'bg-primary' : 'animate-pulse bg-destructive'}`} />{paused ? '录音暂停' : '正在录音'}</> : <><MicOff className="h-4 w-4 text-muted-foreground" />{ended ? '已结束' : mic === 'preparing' ? '准备录音…' : '未录音'}</>}</p><p className="text-[10px] text-muted-foreground">{!started ? '等待开始' : paused && !ended ? '计时已暂停' : `已暂停 ${pauseCount} 次`}</p>{started && !paused && !ended && mic === 'recording' && <p className="text-[10px] text-muted-foreground" aria-label="声音识别状态">{soundLabel}</p>}</div></div>
-        {started && <div className="flex items-center gap-2"><Button variant="outline" onClick={togglePause} disabled={ended || saving} className="gap-2">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{paused ? '继续' : '暂停'}</Button><Button onClick={() => void finish()} disabled={saving} className="gap-2">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saveError ? <RotateCcw className="h-4 w-4" /> : <Square className="h-4 w-4" />}{saving ? '正在存档…' : saveError ? '重试保存' : '结束并保存'}</Button></div>}
+        <div className="flex items-center gap-5"><div><p className="text-[10px] tracking-wider text-muted-foreground">有效练习时长</p><div role="timer" aria-label="有效练习时长" className="font-mono text-3xl font-semibold tabular-nums tracking-wide text-primary">{time}</div></div><div className="space-y-1"><p className="flex items-center gap-2 text-sm">{mic === 'recording' && !ended ? <><span className={`h-2 w-2 rounded-full ${paused ? 'bg-primary' : 'animate-pulse bg-destructive'}`} />{paused ? '录音暂停' : '正在录音'}</> : <><MicOff className="h-4 w-4 text-muted-foreground" />{ended ? '已结束' : mic === 'preparing' ? '准备录音…' : '未录音'}</>}</p><p className="text-[10px] text-muted-foreground">{!started ? '等待开始' : paused && !ended ? '计时已暂停' : `已暂停 ${pauseCount} 次`}</p>{started && !paused && !ended && mic === 'recording' && <p className="text-[10px] text-muted-foreground" aria-label="声音识别状态">{soundLabel}</p>}{started && !ended && mic === 'recording' && <p className="text-[10px] text-muted-foreground" aria-label="录音体积">{recordingSizeLabel(recordedBytes)} / 上限 {RECORDING_LIMIT_LABEL}</p>}</div></div>
+        {started && <div className="flex items-center gap-2"><Button variant="outline" onClick={togglePause} disabled={ended || saving} className="gap-2">{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}{paused ? '继续' : '暂停'}</Button><Button onClick={() => void finish()} disabled={saving} className="gap-2">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : saveError ? <RotateCcw className="h-4 w-4" /> : <Square className="h-4 w-4" />}{saving ? uploadPercent === null ? '正在存档…' : `正在上传录音 ${uploadPercent}%` : saveError ? '重试保存' : '结束并保存'}</Button></div>}
       </footer>
       <Dialog open={leaveOpen} onOpenChange={setLeaveOpen}><DialogContent><DialogHeader><DialogTitle>本次练习尚未存档</DialogTitle><DialogDescription>返回将放弃当前录音与计时。如需保留，请结束并保存。</DialogDescription></DialogHeader><div className="flex flex-wrap justify-end gap-2"><Button variant="ghost" onClick={() => setLeaveOpen(false)}>继续练习</Button><Button variant="outline" onClick={() => void leave()}>放弃并返回</Button><Button onClick={() => void finish()} disabled={!score}>结束并保存</Button></div></DialogContent></Dialog>
     </div>

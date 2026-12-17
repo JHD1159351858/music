@@ -4,14 +4,31 @@ import { getTeachingFileUrl, removeUnusedTeachingFile } from '@/lib/teaching-fil
 import { deleteCozeFile, getCozeFileUrl, uploadCozeFile } from '@/lib/coze-files'
 import { saveLocalFile } from '@/lib/local-files'
 import { cozeFilesEnabled } from '@/lib/storage-mode'
-import { createScoreUploadReceipt, verifyScoreUploadReceipt } from '@/lib/score-upload-receipt'
+import { createScoreUploadReceipt, verifyScoreUploadReceipt, type ScoreUploadPurpose } from '@/lib/score-upload-receipt'
 import { rasterImageType } from '@/lib/raster-image'
 import { MAX_SCORE_PAGES } from '@/lib/score-pages'
+import { receiveUploadChunk, UPLOAD_CHUNK_MAX_COUNT } from '@/lib/upload-chunks'
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024
+const UPLOAD_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const EXTENSION_TYPES: Record<string, string> = {
   pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif', avif: 'image/avif',
   mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', ogg: 'audio/ogg', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime',
+}
+
+async function persistUpload(content: Buffer, name: string, type: string, userId: string, receiptPurpose?: ScoreUploadPurpose) {
+  if (!cozeFilesEnabled()) {
+    const uploaded = await saveLocalFile(content, name, type, userId)
+    return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(receiptPurpose && receiptPurpose !== 'map-avatar' ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: userId, fileType: type, purpose: receiptPurpose }) } : {}) })
+  }
+  const fileId = await uploadCozeFile(content, name, type, userId)
+  try {
+    const access = await getCozeFileUrl(fileId)
+    return NextResponse.json({ ...access, name, type, receipt: createScoreUploadReceipt({ fileId, ownerId: userId, fileType: type, purpose: receiptPurpose }) })
+  } catch (error) {
+    await deleteCozeFile(fileId).catch(() => {})
+    throw error
+  }
 }
 
 export async function POST(request: Request) {
@@ -30,6 +47,16 @@ export async function POST(request: Request) {
     const type = extension === 'pdf' && (!reportedType || reportedType === 'application/octet-stream') ? 'application/pdf' : reportedType || EXTENSION_TYPES[extension] || ''
     if (!type.startsWith('image/') && type !== 'application/pdf' && !type.startsWith('audio/') && !type.startsWith('video/')) throw new ApiError('仅支持图片、PDF、音频和视频文件', 415)
     const name = file.name.replace(/[\\/]/g, '_')
+    const chunkTotal = Number(form.get('chunk_total') ?? '')
+    if (Number.isInteger(chunkTotal) && chunkTotal > 1) {
+      const uploadId = String(form.get('upload_id') ?? '')
+      const chunkIndex = Number(form.get('chunk_index') ?? '')
+      if (!type.startsWith('audio/')) throw new ApiError('仅录音支持分片上传', 415)
+      if (!UPLOAD_ID_PATTERN.test(uploadId) || !Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= chunkTotal || chunkTotal > UPLOAD_CHUNK_MAX_COUNT) throw new ApiError('录音分片参数无效')
+      const chunk = await receiveUploadChunk({ ownerId: user.id, uploadId, index: chunkIndex, total: chunkTotal, content: Buffer.from(await file.arrayBuffer()) })
+      if (!chunk.content) return NextResponse.json({ pending: true, received: chunk.received, total: chunkTotal })
+      return persistUpload(chunk.content, name, type, user.id, purpose)
+    }
     const content = Buffer.from(await file.arrayBuffer())
 if ((purpose === 'map-avatar' || purpose === 'score-cover') && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)
     const personalPdf = user.role === 'student' && type === 'application/pdf'
@@ -44,19 +71,7 @@ if ((purpose === 'map-avatar' || purpose === 'score-cover') && rasterImageType(c
       }
       if (pageCount < 1 || pageCount > MAX_SCORE_PAGES) throw new ApiError(`每份个人琴谱须包含 1 至 ${MAX_SCORE_PAGES} 页，请选择需要的页码后保存`)
     }
-    const receiptPurpose = personalPdf ? 'score-pdf' : purpose
-    if (!cozeFilesEnabled()) {
-      const uploaded = await saveLocalFile(content, name, type, user.id)
-      return NextResponse.json({ ...await getTeachingFileUrl(uploaded.fileId), name: uploaded.name, type: uploaded.type, ...(receiptPurpose && receiptPurpose !== 'map-avatar' ? { receipt: createScoreUploadReceipt({ fileId: uploaded.fileId, ownerId: user.id, fileType: type, purpose: receiptPurpose }) } : {}) })
-    }
-    const fileId = await uploadCozeFile(content, name, type, user.id)
-    try {
-      const access = await getCozeFileUrl(fileId)
-      return NextResponse.json({ ...access, name, type, receipt: createScoreUploadReceipt({ fileId, ownerId: user.id, fileType: type, purpose: receiptPurpose }) })
-    } catch (error) {
-      await deleteCozeFile(fileId).catch(() => {})
-      throw error
-    }
+    return persistUpload(content, name, type, user.id, personalPdf ? 'score-pdf' : purpose)
   })
 }
 
