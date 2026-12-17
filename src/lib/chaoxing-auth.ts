@@ -85,11 +85,37 @@ export async function readSessionUser(id: string, role: AuthRole): Promise<Sessi
   return { id, nickname: current.data.nickname, role, class_name: current.data.class_name ?? null, display_name: details?.real_name || current.data.nickname, auth_profile: details }
 }
 
+const placeholderNickname = /^(学生|教师)[0-9a-f]{8}$/
+
+// 超星偶尔把姓名按 latin1 送来，或整段是控制字符；只有能还原成可读文本时才采纳。
+export function personName(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  let text = value.replace(/[\u0000-\u001f\u007f]/g, '').trim()
+  if (!text) return null
+  if (/[\u0080-\u00ff]/.test(text) && !/[\u4e00-\u9fff]/.test(text)) {
+    const repaired = Buffer.from(text, 'latin1').toString('utf8')
+    if (repaired && !repaired.includes('\ufffd')) text = repaired.replace(/[\u0000-\u001f\u007f]/g, '').trim()
+  }
+  if (!text || text.includes('\ufffd') || text.length > 50) return null
+  // 教务号、学号一类不是姓名：纯数字或字母前缀 + 长数字串。
+  if (/^\d{6,}$/.test(text) || /^[a-z][a-z_.@-]*\d{6,}$/i.test(text)) return null
+  return text
+}
+export function isPlaceholderNickname(nickname: string | null | undefined): boolean {
+  return !nickname || placeholderNickname.test(nickname.trim())
+}
 export async function saveAuthProfile(id: string, role: AuthRole): Promise<SessionUser> {
   const database = createSupabaseServer()
-  const current = await database.from('profiles').select('id,nickname,role').eq('id', id).maybeSingle()
+  const [current, identity] = await Promise.all([
+    database.from('profiles').select('id,nickname,role').eq('id', id).maybeSingle(),
+    database.from('auth_identities').select('details').eq('id', id).maybeSingle(),
+  ])
   if (current.error) throw new AuthError('unavailable', 503)
-  const nickname = typeof current.data?.nickname === 'string' ? current.data.nickname : `${role === 'teacher' ? '教师' : '学生'}${id.replaceAll('-', '').slice(0, 8)}`
+  if (identity.error) throw new AuthError('unavailable', 503)
+  const realName = personName((identity.data?.details as AuthProfile | undefined)?.real_name)
+  const existing = typeof current.data?.nickname === 'string' ? current.data.nickname : null
+  // 已验票的真实姓名只在昵称是系统占位符时接管，尊重学生自己起的昵称。
+  const nickname = realName && isPlaceholderNickname(existing) ? realName : existing || `${role === 'teacher' ? '教师' : '学生'}${id.replaceAll('-', '').slice(0, 8)}`
   const saved = await database.from('profiles').upsert({ id, nickname, role }, { onConflict: 'id' })
   if (saved.error) throw new AuthError('unavailable', 503)
   const user = await readSessionUser(id, role)

@@ -13,6 +13,7 @@ import { ChatPanel } from '@/components/chat-panel'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { savePracticeDraft, type PracticeSaveDraft } from '@/components/practice/practice-save'
 import { RECORDING_LIMIT_LABEL, RECORDING_MAX_BYTES, uploadPracticeRecording } from '@/components/practice/practice-recording-upload'
+import { withSeekableDuration } from '@/components/practice/recording-duration'
 import { ScoreViewport, type ScoreViewportPage } from '@/components/practice/score-viewport'
 import { usePersonalPdfPages } from '@/components/practice/use-personal-pdf-pages'
 import { inkEndpoint, type ScoreTool } from '@/lib/score-strokes'
@@ -302,7 +303,10 @@ function PracticeSession() {
       })
     }
     streamRef.current?.getTracks().forEach((track) => track.stop())
-    const blob = new Blob(chunksRef.current, { type: recorder?.mimeType || 'audio/webm' })
+    const clock = clockRef.current
+    const recordedMs = clock.accumulatedMs + (clock.runningSince ? Date.now() - clock.runningSince : 0)
+    const raw = new Blob(chunksRef.current, { type: recorder?.mimeType || 'audio/webm' })
+    const blob = await withSeekableDuration(raw, recordedMs)
     if (blob.size) saveDraftRef.current.audioBlob = blob
     setMic('stopped')
   }

@@ -12,6 +12,7 @@ import { POST as start } from '../app/api/auth/start/route'
 import { POST as teacher } from '../app/api/auth/teacher/route'
 import { GET as roster } from '../app/api/profiles/route'
 import type { SessionUser } from './auth-profile-types'
+import { isPlaceholderNickname, personName } from './chaoxing-auth'
 
 const origin = 'http://localhost:5000'
 const jsonRequest = (endpoint: string, body: object, cookie = '') => new Request(origin + endpoint, { method: 'POST', headers: { origin, cookie, 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -74,7 +75,7 @@ test('verified accounts use the selected classroom role and require the teacher 
     assert.ok(studentSession)
     assert.equal(studentSession?.role, 'student')
     const visible = await (await session(new Request(origin, { headers: { cookie: studentCookie } }))).json() as { user: SessionUser }
-    assert.match(visible.user.nickname, /^学生[0-9a-f]{8}$/)
+    assert.equal(visible.user.nickname, '认证姓名样例')
     assert.equal(visible.user.display_name, '认证姓名样例')
     assert.equal(visible.user.auth_profile?.real_name, '认证姓名样例')
     assert.equal(visible.user.auth_profile?.account_number, '20260001')
@@ -85,7 +86,7 @@ test('verified accounts use the selected classroom role and require the teacher 
     assert.ok(visible.user.auth_profile?.verified_at)
     assert.doesNotMatch(JSON.stringify(visible), /not-requested|never-return-or-store/)
     const publicRoster = await roster(new Request(origin + '/api/profiles', { headers: { cookie: studentCookie } }))
-    assert.doesNotMatch(await publicRoster.text(), /认证姓名样例|20260001|认证学校样例|auth_profile/)
+    assert.doesNotMatch(await publicRoster.text(), /20260001|认证学校样例|auth_profile/)
     const database = createSupabaseServer()
     const profileUpdate = await database.from('profiles').update({ class_name: '钢琴一班' }).eq('id', studentSession.userId)
     assert.equal(profileUpdate.error, null)
@@ -183,4 +184,19 @@ test('missing provider configuration fails closed and cross-origin auth start is
     if (previous === undefined) delete process.env.CHAOXING_SSO_BASE_URL; else process.env.CHAOXING_SSO_BASE_URL = previous
     if (previousOrigin === undefined) delete process.env.ZHIYIN_PUBLIC_ORIGIN; else process.env.ZHIYIN_PUBLIC_ORIGIN = previousOrigin
   }
+})
+
+test('real names only take over系统占位昵称，学号与乱码被拒绝', () => {
+  assert.equal(personName('认证姓名样例'), '认证姓名样例')
+  assert.equal(personName(Buffer.from('张三', 'utf8').toString('latin1')), '张三')
+  assert.equal(personName('20260001'), null)
+  assert.equal(personName('student_20260001'), null)
+  assert.equal(personName('\ufffd\ufffd'), null)
+  assert.equal(personName('   '), null)
+  assert.equal(personName(42), null)
+  assert.equal(isPlaceholderNickname('学生1a2b3c4d'), true)
+  assert.equal(isPlaceholderNickname('教师1a2b3c4d'), true)
+  assert.equal(isPlaceholderNickname(null), true)
+  assert.equal(isPlaceholderNickname('琴房常客'), false)
+  assert.equal(isPlaceholderNickname('张三'), false)
 })
