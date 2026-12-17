@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { actor, apiRoute, withoutUserId, ApiError, dbCheck, readJson, validateScoreCover, validateScoreFiles } from '@/lib/teaching-server'
-import { canReadScore, scorePatchSchema } from '@/lib/teaching-validation'
+import { canManageScore, canReadScore, scorePatchSchema } from '@/lib/teaching-validation'
 import { refreshScoreFiles, removeUnusedTeachingFile } from '@/lib/teaching-files'
 import { getScorePages, scoreFileIds } from '@/lib/score-pages'
 
@@ -20,9 +20,9 @@ export async function PATCH(request: Request, context: Context) {
     const { id } = await context.params
     const body = scorePatchSchema.parse(await readJson(request))
     const { user, supabase } = await actor(request, body)
-    const existing = await supabase.from('scores').select('*').eq('id', id).eq('owner_id', user.id).maybeSingle()
+    const existing = await supabase.from('scores').select('*').eq('id', id).maybeSingle()
     dbCheck(existing.error)
-    if (!existing.data || existing.data.source !== user.role) throw new ApiError('琴谱不存在或无权编辑', 404)
+    if (!existing.data || !canManageScore(user, existing.data)) throw new ApiError('琴谱不存在或无权编辑', 404)
     const merged = { ...existing.data, ...body }
     if (user.role === 'student') { merged.published = false; merged.target_classes = [] }
     const legacyFileChanged = ['file_id', 'image_url'].some(key => Object.prototype.hasOwnProperty.call(body, key))
@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: Context) {
     if (merged.published && !files.pages.length) throw new ApiError('发布前请上传琴谱文件')
     const values = { ...withoutUserId(body), ...files, ...cover, ...(user.role === 'student' ? { published: false, target_classes: [] } : {}) }
     Reflect.deleteProperty(values, 'cover_receipt')
-    const { data, error } = await supabase.from('scores').update(values).eq('id', id).eq('owner_id', user.id).select('*').single()
+    const { data, error } = await supabase.from('scores').update(values).eq('id', id).select('*').single()
     dbCheck(error)
     const retainedFiles = new Set(scoreFileIds(data))
     let warning: string | undefined

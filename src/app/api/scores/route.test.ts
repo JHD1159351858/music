@@ -49,8 +49,8 @@ afterEach(async () => {
   assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir()) + path.sep))
   await rm(directory, { recursive: true, force: true })
 })
-async function request(url: string, userId: string, body?: Record<string, unknown>) {
-  const token = await signAuthToken({ kind: 'session', userId, role: userId === teacher ? 'teacher' : 'student', expiresAt: Date.now() + 60_000 })
+async function request(url: string, userId: string, body?: Record<string, unknown>, role?: 'teacher' | 'student') {
+  const token = await signAuthToken({ kind: 'session', userId, role: role ?? (userId === teacher ? 'teacher' : 'student'), expiresAt: Date.now() + 60_000 })
   return new Request(`http://localhost${url}`, { method: body ? 'POST' : 'GET', headers: { cookie: `${AUTH_SESSION_COOKIE}=${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
 }
 const context = (id: string) => ({ params: Promise.resolve({ id }) })
@@ -627,4 +627,24 @@ test('create retries repair the queue only for the same saved intent and reject 
   assert.equal(unchanged.title, body.title)
   assert.equal(unchanged.tips, body.tips)
   assert.deepEqual(unchanged.pages?.map(page => page.file_id), pages.map(page => page.file_id))
+})
+
+test('教师曲库全员共享：同事可修改琴谱信息但不能删除，学生无权改教师琴谱', async () => {
+  createLocalDatabaseClient()
+  const colleague = 't0000000-0000-0000-0000-000000000002'
+  const supabase = createSupabaseServer()
+  const inserted = await supabase.from('profiles').insert({ id: colleague, nickname: '同事教师', role: 'teacher' })
+  assert.equal(inserted.error, null, inserted.error?.message)
+  const pages = [await pageFile(teacher)]
+  const created = await (await createScore(await request('/api/scores', teacher, { user_id: teacher, title: '共享题库曲目', composer: '作曲家', category: 'domestic', difficulty: 'beginner', published: false, pages }))).json() as TeachingScore
+  assert.equal((await readScore(await request(`/api/scores/${created.id}`, colleague, undefined, 'teacher'), context(created.id))).status, 200)
+  const edited = await editScore(await request(`/api/scores/${created.id}`, colleague, { user_id: colleague, title: '同事修订', composer: '修订作曲家' }, 'teacher'), context(created.id))
+  assert.equal(edited.status, 200, await edited.clone().text())
+  const updated = await edited.json() as TeachingScore
+  assert.equal(updated.title, '同事修订')
+  assert.equal(updated.owner_id, teacher)
+  assert.equal(updated.pages?.length, 1)
+  assert.equal((await editScore(await request(`/api/scores/${created.id}`, student, { user_id: student, title: '学生改' }), context(created.id))).status, 404)
+  assert.equal((await deleteScore(await request(`/api/scores/${created.id}`, colleague, undefined, 'teacher'), context(created.id))).status, 404)
+  assert.equal((await deleteScore(await request(`/api/scores/${created.id}`, teacher), context(created.id))).status, 200)
 })

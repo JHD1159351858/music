@@ -103,7 +103,7 @@ test('task summaries do not expose unpublished, other-class or student-private s
   assert.equal((await GET(await request())).status, 401)
 })
 
-test('teacher summaries follow readable fixed teacher scores and do not create student random assignments', async () => {
+test('teacher summaries follow the shared staff library and do not create student random assignments', async () => {
   await score('own-draft', { published: false })
   await score('foreign-draft', { published: false, owner_id: otherTeacher })
   await score('foreign-published', { owner_id: otherTeacher })
@@ -114,7 +114,9 @@ test('teacher summaries follow readable fixed teacher scores and do not create s
   const rows = await list(teacher)
   assert.equal(rows.find(item => item.id === 'own-draft')?.score?.id, 'own-draft')
   assert.equal(rows.find(item => item.id === 'foreign-published')?.score?.id, 'foreign-published')
-  for (const id of ['foreign-draft', 'student-private', 'random']) assert.equal(rows.find(item => item.id === id)?.score, null)
+  // 题库协作后教师也能看到同事未发布琴谱的任务摘要，学生侧仍由 canReadScore 挡住。
+  assert.equal(rows.find(item => item.id === 'foreign-draft')?.score?.id, 'foreign-draft')
+  for (const id of ['student-private', 'random']) assert.equal(rows.find(item => item.id === id)?.score, null)
   assert.equal(rows.some(item => item.id === 'foreign-task'), false)
   assert.equal((await createLocalDatabaseClient().from('task_score_assignments').select('id', { count: 'exact', head: true })).count, 0)
 })

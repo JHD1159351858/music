@@ -75,9 +75,17 @@ export const practiceSchema = userIdSchema.extend({
 })
 
 export function canReadScore(user: { role: string; id: string; class_name?: string | null }, score: { published: boolean; owner_id: string | null; source?: string; target_classes?: string[] }) {
+  // 学生个人琴谱始终只对本人可见，教师也不能查看。
   if (score.source === 'student') return score.owner_id === user.id
-  if (user.role === 'teacher') return score.published || score.owner_id === user.id
+  // 教师曲库按题库规则全员共享：任一教师上传的琴谱（无论是否已发布）其他教师都能看到。
+  if (user.role === 'teacher') return true
   return score.published && (!score.target_classes?.length || !!user.class_name && score.target_classes.includes(user.class_name))
+}
+
+// 题库协作：教师可以修改任一同行上传的教师琴谱；学生只能改自己那份。
+export function canManageScore(user: { role: string; id: string }, score: { owner_id: string | null; source?: string }) {
+  if (score.owner_id === user.id) return true
+  return user.role === 'teacher' && score.source === 'teacher'
 }
 
 export function validateSubmissionRequirements(requirements: SubmissionRequirements, submission: { audio_url?: string | null; audio_file_id?: string | null; video_url?: string | null; video_file_id?: string | null; practice_record_id?: string | null; record_text?: string | null }): string | null {

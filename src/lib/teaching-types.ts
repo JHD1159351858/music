@@ -31,6 +31,7 @@ export interface TeachingScore {
   target_classes?: string[]
   source: 'teacher' | 'student'
   owner_id: string | null
+  owner_name?: string | null
   created_at: string
 }
 export type TaskScoreSummary = Pick<TeachingScore, 'id' | 'title' | 'composer' | 'cover_file_id' | 'cover_url'>

@@ -8,14 +8,15 @@ test('partial edits do not inject defaults into untouched score or task properti
   assert.deepEqual(taskPatchSchema.parse({ user_id: 't1', description: '新要求' }), { user_id: 't1', description: '新要求' })
 })
 
-test('private uploads are readable only by their owner while teacher drafts remain hidden', () => {
+test('private uploads stay owner-only while teacher scores are shared across the staff library', () => {
   assert.equal(canReadScore({ role: 'student', id: 's1' }, { source: 'student', published: false, owner_id: 's1' }), true)
   assert.equal(canReadScore({ role: 'student', id: 's2' }, { source: 'student', published: true, owner_id: 's1' }), false)
   assert.equal(canReadScore({ role: 'teacher', id: 't1' }, { source: 'student', published: false, owner_id: 's1' }), false)
   assert.equal(canReadScore({ role: 'student', id: 's1' }, { source: 'teacher', published: false, owner_id: 's1' }), false)
   assert.equal(canReadScore({ role: 'student', id: 's1' }, { published: true, owner_id: 't1' }), true)
   assert.equal(canReadScore({ role: 'teacher', id: 't1' }, { published: false, owner_id: 't1' }), true)
-  assert.equal(canReadScore({ role: 'teacher', id: 't2' }, { published: false, owner_id: 't1' }), false)
+  assert.equal(canReadScore({ role: 'teacher', id: 't2' }, { source: 'teacher', published: false, owner_id: 't1' }), true)
+  assert.equal(canReadScore({ role: 'student', id: 's2', class_name: '一班' }, { source: 'teacher', published: false, owner_id: 't1', target_classes: ['一班'] }), false)
 })
 
 test('published teacher scores follow their assigned class and empty means all classes', () => {

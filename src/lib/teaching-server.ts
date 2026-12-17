@@ -121,13 +121,40 @@ export async function validateScoreFiles(supabase: TeachingClient, user: Teachin
   return { ...first, pages }
 }
 
+// 题库协作：教师编辑同行上传的琴谱时，需要继续引用对方的谱页/封面文件。
+// 这里只承认「已被教师琴谱引用」的文件，学生私人录音、头像等仍然不可跨账号使用。
+async function sharedTeacherFileType(supabase: TeachingClient, user: TeachingProfile, fileId: string): Promise<string | null> {
+  if (user.role !== 'teacher') return null
+  const [legacy, paged, covers] = await Promise.all([
+    supabase.from('scores').select('file_type,owner_id').eq('file_id', fileId).eq('source', 'teacher').limit(1),
+    supabase.from('scores').select('pages,owner_id').filter('pages', 'cs', pageReferenceFilter(fileId)).eq('source', 'teacher').limit(1),
+    supabase.from('scores').select('owner_id').eq('cover_file_id', fileId).eq('source', 'teacher').limit(1),
+  ])
+  dbCheck(legacy.error)
+  dbCheck(paged.error)
+  dbCheck(covers.error)
+  const legacyType = legacy.data?.find(row => typeof row.file_type === 'string')?.file_type
+  if (typeof legacyType === 'string' && legacyType) return legacyType
+  for (const row of paged.data ?? []) {
+    if (!Array.isArray(row.pages)) continue
+    for (const stored of row.pages) {
+      if (typeof stored === 'object' && stored !== null && 'file_id' in stored && stored.file_id === fileId && 'file_type' in stored && typeof stored.file_type === 'string' && stored.file_type) return stored.file_type
+    }
+  }
+  if (covers.data?.length) return 'image/jpeg'
+  return null
+}
+
 export async function validateScoreCover(supabase: TeachingClient, user: TeachingProfile, score: { cover_file_id?: string | null; cover_receipt?: string | null }): Promise<{ cover_file_id: string | null }> {
   const fileId = score.cover_file_id ?? null
   if (!fileId) return { cover_file_id: null }
   if (fileId.startsWith('local:')) {
     try {
       const metadata = await localFileMetadata(fileId)
-      if (metadata.ownerId !== user.id) throw new ApiError('不能使用其他用户上传的封面', 403)
+      if (metadata.ownerId !== user.id) {
+        const shared = await sharedTeacherFileType(supabase, user, fileId)
+        if (!shared) throw new ApiError('不能使用其他用户上传的封面', 403)
+      }
       if (!metadata.type.startsWith('image/') || await localRasterFileType(fileId) !== metadata.type) throw new ApiError('曲目封面须为有效的 PNG、JPEG、WebP、GIF 或 AVIF 图片', 415)
     } catch (error: unknown) {
       if (error instanceof LocalFileError) throw new ApiError(error.message, error.status)
@@ -138,7 +165,7 @@ export async function validateScoreCover(supabase: TeachingClient, user: Teachin
     if (!type) {
       const owned = await supabase.from('scores').select('id').eq('cover_file_id', fileId).eq('owner_id', user.id).limit(1)
       dbCheck(owned.error)
-      if (!owned.data?.length) throw new ApiError('封面上传凭证无效或已过期，请重新上传', 403)
+      if (!owned.data?.length && !await sharedTeacherFileType(supabase, user, fileId)) throw new ApiError('封面上传凭证无效或已过期，请重新上传', 403)
     } else if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/avif'].includes(type)) throw new ApiError('曲目封面须为栅格图片', 415)
   }
   return { cover_file_id: fileId }
@@ -150,14 +177,15 @@ async function validateUploadedScoreFile(supabase: TeachingClient, user: Teachin
   const receiptType = verifyScoreUploadReceipt(page.upload_receipt, { fileId, ownerId: user.id })
   if (receiptType && (user.role !== 'student' || receiptType !== 'application/pdf' || verifyScoreUploadReceipt(page.upload_receipt, { fileId, ownerId: user.id, purpose: 'score-pdf' }))) return receiptType
   const [legacy, paged] = await Promise.all([
-    supabase.from('scores').select('file_type').eq('file_id', fileId).eq('owner_id', user.id).limit(1),
-    supabase.from('scores').select('pages').filter('pages', 'cs', pageReferenceFilter(fileId)).eq('owner_id', user.id).limit(1),
+    supabase.from('scores').select('file_type,owner_id,source').eq('file_id', fileId).limit(5),
+    supabase.from('scores').select('pages,owner_id,source').filter('pages', 'cs', pageReferenceFilter(fileId)).limit(5),
   ])
   dbCheck(legacy.error)
   dbCheck(paged.error)
-  const legacyType = legacy.data?.find(row => typeof row.file_type === 'string')?.file_type
+  const allowed = (row: { owner_id?: string | null; source?: string | null }) => row.owner_id === user.id || (user.role === 'teacher' && row.source === 'teacher')
+  const legacyType = legacy.data?.find(row => allowed(row) && typeof row.file_type === 'string')?.file_type
   if (typeof legacyType === 'string' && legacyType) return legacyType
-  for (const row of paged.data ?? []) {
+  for (const row of (paged.data ?? []).filter(allowed)) {
     if (!Array.isArray(row.pages)) continue
     for (const stored of row.pages) {
       if (typeof stored === 'object' && stored !== null && 'file_id' in stored && stored.file_id === fileId && 'file_type' in stored && typeof stored.file_type === 'string' && stored.file_type) return stored.file_type
@@ -168,12 +196,19 @@ async function validateUploadedScoreFile(supabase: TeachingClient, user: Teachin
 
 export async function validateFileReference(supabase: TeachingClient, user: TeachingProfile, fileId?: string | null, url?: string | null): Promise<string | null> {
   if (url?.startsWith('/api/files/') && (!fileId?.startsWith('local:') || url.split('?')[0] !== `/api/files/${fileId.slice(6)}`)) throw new ApiError('本站文件必须使用匹配的文件编号')
-  if (fileId?.startsWith('coze:') && !belongsToCozeFileOwner(fileId, user.id)) throw new ApiError('不能使用其他用户上传的文件', 403)
+  if (fileId?.startsWith('coze:') && !belongsToCozeFileOwner(fileId, user.id)) {
+    const shared = await sharedTeacherFileType(supabase, user, fileId)
+    if (!shared) throw new ApiError('不能使用其他用户上传的文件', 403)
+    return shared
+  }
   if (!fileId?.startsWith('local:')) return null
   try {
     const metadata = await localFileMetadata(fileId)
     if (metadata.ownerId) {
-      if (metadata.ownerId !== user.id) throw new ApiError('不能使用其他用户上传的文件', 403)
+      if (metadata.ownerId !== user.id) {
+        const shared = await sharedTeacherFileType(supabase, user, fileId)
+        if (!shared) throw new ApiError('不能使用其他用户上传的文件', 403)
+      }
       return metadata.type
     }
     // 旧文件没有上传者信息，只兼容已由本人持有的数据库引用。

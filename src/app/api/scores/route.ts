@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { actor, apiRoute, withoutUserId, ApiError, dbCheck, readJson, validateScoreCover, validateScoreFiles } from '@/lib/teaching-server'
+import { actor, apiRoute, withoutUserId, ApiError, dbCheck, readJson, validateScoreCover, validateScoreFiles, type TeachingClient } from '@/lib/teaching-server'
 import { canReadScore, scoreSchema } from '@/lib/teaching-validation'
 import { refreshScoreFiles } from '@/lib/teaching-files'
 import { getScorePages, type ScoreFiles } from '@/lib/score-pages'
@@ -7,6 +7,15 @@ import type { TeachingScore } from '@/lib/teaching-types'
 import { matchesScoreQuery } from '@/lib/score-search'
 
 type ScoreIntent = Pick<TeachingScore, 'title' | 'composer' | 'category' | 'published'> & Pick<Partial<TeachingScore>, 'score_type' | 'period' | 'score_style' | 'tips' | 'target_classes'> & ScoreFiles
+async function withOwnerNames(supabase: TeachingClient, rows: TeachingScore[]): Promise<TeachingScore[]> {
+  const ownerIds = [...new Set(rows.map(row => row.owner_id).filter((id): id is string => Boolean(id)))]
+  if (!ownerIds.length) return rows
+  const { data, error } = await supabase.from('profiles').select('id,nickname').in('id', ownerIds)
+  dbCheck(error)
+  const names = new Map((data ?? []).map(profile => [profile.id as string, profile.nickname as string | null]))
+  return rows.map(row => ({ ...row, owner_name: row.owner_id ? names.get(row.owner_id) ?? null : null }))
+}
+
 function savedIntent(score: ScoreIntent): string {
   return JSON.stringify({
     title: score.title, composer: score.composer, category: score.category,
@@ -26,7 +35,9 @@ export async function GET(request: Request) {
     const visible: TeachingScore[] = []
     const batchSize = 500
     for (let offset = 0; ; offset += batchSize) {
-      let query = supabase.from('scores').select('*').or(`published.eq.true,owner_id.eq.${user.id}`)
+      // 教师曲库全员共享（含同行未发布的谱），学生只看已发布或自己上传的。
+      let query = supabase.from('scores').select('*')
+      if (user.role !== 'teacher') query = query.or(`published.eq.true,owner_id.eq.${user.id}`)
       if (source) query = query.eq('source', source)
       if (owner) query = query.eq('owner_id', owner)
       if (scoreType) query = query.eq('score_type', scoreType)
@@ -39,7 +50,8 @@ export async function GET(request: Request) {
       visible.push(...rows.filter(score => canReadScore(user, score) && matchesScoreQuery(score, q ?? '')))
       if (rows.length < batchSize) break
     }
-    return NextResponse.json(await refreshScoreFiles(visible, { pages: params.get('pages') === 'all' ? 'all' : 'first' }))
+    const refreshed = await refreshScoreFiles(visible, { pages: params.get('pages') === 'all' ? 'all' : 'first' })
+    return NextResponse.json(await withOwnerNames(supabase, refreshed))
   })
 }
 
