@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server'
 import { actor, apiRoute, ApiError, canAccessTeachingFile, dbCheck, readJson, teacher } from '@/lib/teaching-server'
 import { getTeachingFileUrl, removeUnusedTeachingFile } from '@/lib/teaching-files'
-import { deleteCozeFile, getCozeFileUrl, uploadCozeFile } from '@/lib/coze-files'
+import { deleteCozeFile, getCozeFileUrl, uploadCozeFile, uploadCozeFileStream } from '@/lib/coze-files'
 import { saveLocalFile } from '@/lib/local-files'
 import { cozeFilesEnabled } from '@/lib/storage-mode'
 import { createScoreUploadReceipt, verifyScoreUploadReceipt, type ScoreUploadPurpose } from '@/lib/score-upload-receipt'
 import { rasterImageType } from '@/lib/raster-image'
 import { MAX_SCORE_PAGES } from '@/lib/score-pages'
-import { receiveUploadChunk, UPLOAD_CHUNK_MAX_COUNT } from '@/lib/upload-chunks'
+import { dropUploadSession, openUploadParts, receiveUploadChunk, setFinalizeState, UPLOAD_CHUNK_MAX_COUNT } from '@/lib/upload-chunks'
 
 const MAX_FILE_SIZE = 100 * 1024 * 1024
 const UPLOAD_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -29,6 +29,29 @@ async function persistUpload(content: Buffer, name: string, type: string, userId
     await deleteCozeFile(fileId).catch(() => {})
     throw error
   }
+}
+
+// 拼接与上传可能要几十秒（几百 MB 录音），放在后台跑，客户端用 /api/upload/status 轮询结果，
+// 否则最后一片请求会顶到网关的响应超时。
+function finalizeChunkedUpload(ownerId: string, uploadId: string, name: string, type: string) {
+  setFinalizeState(ownerId, uploadId, { state: 'running' })
+  void (async () => {
+    try {
+      const { stream } = await openUploadParts(ownerId, uploadId)
+      if (cozeFilesEnabled()) {
+        setFinalizeState(ownerId, uploadId, { state: 'done', fileId: await uploadCozeFileStream(stream, name, type, ownerId) })
+        return
+      }
+      const pieces: Buffer[] = []
+      for await (const piece of stream) pieces.push(piece as Buffer)
+      const uploaded = await saveLocalFile(Buffer.concat(pieces), name, type, ownerId)
+      setFinalizeState(ownerId, uploadId, { state: 'done', fileId: uploaded.fileId })
+    } catch (error) {
+      setFinalizeState(ownerId, uploadId, { state: 'failed', error: error instanceof ApiError ? error.message : '录音上传未完成，请重试保存' })
+    } finally {
+      await dropUploadSession(ownerId, uploadId).catch(() => {})
+    }
+  })()
 }
 
 export async function POST(request: Request) {
@@ -54,8 +77,9 @@ export async function POST(request: Request) {
       if (!type.startsWith('audio/')) throw new ApiError('仅录音支持分片上传', 415)
       if (!UPLOAD_ID_PATTERN.test(uploadId) || !Number.isInteger(chunkIndex) || chunkIndex < 0 || chunkIndex >= chunkTotal || chunkTotal > UPLOAD_CHUNK_MAX_COUNT) throw new ApiError('录音分片参数无效')
       const chunk = await receiveUploadChunk({ ownerId: user.id, uploadId, index: chunkIndex, total: chunkTotal, content: Buffer.from(await file.arrayBuffer()) })
-      if (!chunk.content) return NextResponse.json({ pending: true, received: chunk.received, total: chunkTotal })
-      return persistUpload(chunk.content, name, type, user.id, purpose)
+      if (!chunk.complete) return NextResponse.json({ pending: true, received: chunk.received, total: chunkTotal })
+      finalizeChunkedUpload(user.id, uploadId, name, type)
+      return NextResponse.json({ pending: true, finalizing: true, received: chunk.received, total: chunkTotal })
     }
     const content = Buffer.from(await file.arrayBuffer())
 if ((purpose === 'map-avatar' || purpose === 'score-cover') && rasterImageType(content) !== type) throw new ApiError(`${purpose === 'score-cover' ? '封面' : '头像'}文件内容与图片类型不匹配，请上传 PNG、JPEG、WebP、GIF 或 AVIF 图片`, 415)

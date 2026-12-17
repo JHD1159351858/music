@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Readable } from 'node:stream'
 import { ConfigurationError, projectResourceValue, S3Storage, usesProjectRuntimeAuth } from 'coze-coding-dev-sdk'
 import { ApiError } from './teaching-server'
 import { cozeFileIdPattern, cozeOwnerHash } from './coze-file-id'
@@ -35,6 +36,14 @@ export async function uploadCozeFile(content: Buffer, name: string, type: string
   const key = await withStorage('上传', storage => storage.uploadFile({ fileContent: content, fileName, contentType: type }))
   return `coze:${key}`
 }
+
+export async function uploadCozeFileStream(stream: Readable, name: string, type: string, ownerId: string): Promise<string> {
+  const extension = /\.[a-z0-9]{1,10}$/i.exec(name)?.[0].toLowerCase() ?? ''
+  const fileName = `zhiyin-${cozeOwnerHash(ownerId)}-${randomUUID().replaceAll('-', '')}${extension}`
+  const key = await withStorage('上传', storage => storage.streamUploadFile({ stream, fileName, contentType: type }))
+  return `coze:${key}`
+}
+
 
 export async function getCozeFileUrl(fileId: string): Promise<{ fileId: string; url: string; expiresAt: string }> {
   const key = objectKey(fileId)

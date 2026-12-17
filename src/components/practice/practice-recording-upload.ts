@@ -1,13 +1,15 @@
 // 部署网关对单次请求体硬限制 16MiB，45 分钟以上的录音会超限并表现为 "Failed to fetch"。
-// 超过阈值的录音切成 6MiB 分片依次上传，服务端拼齐后再入对象存储。
+// 超过阈值的录音切成 8MiB 分片依次上传，服务端拼齐后流式入对象存储；最后的合并上传在后台执行，
+// 客户端用 /api/upload/status 轮询结果，避免长请求顶到网关响应超时。
 export const RECORDING_DIRECT_LIMIT = 12 * 1024 * 1024
-export const RECORDING_CHUNK_SIZE = 6 * 1024 * 1024
-export const RECORDING_MAX_BYTES = 128 * 1024 * 1024
-export const RECORDING_LIMIT_LABEL = '128MB（约 2 小时）'
+export const RECORDING_CHUNK_SIZE = 8 * 1024 * 1024
+export const RECORDING_MAX_BYTES = 512 * 1024 * 1024
+export const RECORDING_LIMIT_LABEL = '512MB（约 8 小时）'
 
 export interface UploadedRecording { url: string; fileId: string }
 
-interface ChunkResponse { pending?: boolean; url?: string; fileId?: string; error?: string }
+interface ChunkResponse { pending?: boolean; finalizing?: boolean; url?: string; fileId?: string; error?: string }
+interface FinalizeResponse { state?: 'running' | 'done'; url?: string; fileId?: string; error?: string }
 
 async function submit(body: FormData): Promise<ChunkResponse> {
   let response: Response
@@ -31,6 +33,28 @@ function uploadSessionId(): string {
   bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80
   const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+const finalizePollInterval = 1500
+const finalizeTimeout = 10 * 60 * 1000
+
+async function waitForFinalize(uploadId: string, userId: string): Promise<UploadedRecording> {
+  const deadline = Date.now() + finalizeTimeout
+  while (Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, finalizePollInterval))
+    let response: Response
+    try {
+      response = await fetch(`/api/upload/status?upload_id=${uploadId}&user_id=${encodeURIComponent(userId)}`, { cache: 'no-store' })
+    } catch {
+      continue
+    }
+    const data = await response.json().catch(() => ({})) as FinalizeResponse
+    if (data.state === 'running') continue
+    if (!response.ok || data.state !== 'done') throw new Error(data.error || '录音上传未完成，请重试保存')
+    if (!data.url || !data.fileId) throw new Error('录音上传未完成，请重试保存')
+    return { url: data.url, fileId: data.fileId }
+  }
+  throw new Error('录音合并上传超时，录音仍保留在当前页面，可重试保存')
 }
 
 export async function uploadPracticeRecording(
@@ -61,6 +85,7 @@ export async function uploadPracticeRecording(
     body.append('chunk_total', String(total))
     const data = await submit(body)
     onProgress?.(Math.round(((index + 1) / total) * 100))
+    if (data.finalizing) return waitForFinalize(uploadId, userId)
     if (!data.pending && data.url && data.fileId) return { url: data.url, fileId: data.fileId }
   }
   throw new Error('录音上传未完成，请重试保存')
